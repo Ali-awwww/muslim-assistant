@@ -324,43 +324,41 @@ jobs:
             -PappVersionCode="$VERSION_CODE" \
             -Dkotlin.daemon.jvmargs="-Xmx1536m -XX:+UseG1GC"
 
-      # Release signing: the fixed production keystore (alias "upload") lives in
-      # the ANDROID_RELEASE_KEYSTORE_BASE64 / ANDROID_RELEASE_KEYSTORE_PASSWORD /
-      # ANDROID_RELEASE_KEY_ALIAS / ANDROID_RELEASE_KEY_PASSWORD secrets.
-      # The release APK is built alongside the debug APK on main/master and
-      # uploaded as an artifact; it is NOT attached to the GitHub Release and
-      # NOT published to Supabase yet — that cutover changes the signature
-      # users receive, so it needs the owner's decision first.
+      # Release signing (Ali's decision 2026-12-02, option (b)): the RELEASE
+      # build is signed with the SAME permanent debug keystore that signed
+      # v1.3.7+322 — secret RELEASE_KEYSTORE_BASE64, alias androiddebugkey,
+      # cert O=Qabas CN=Qabas, SHA-256
+      # 5C:76:B5:CD:92:0D:B2:5E:39:FD:C2:20:A7:C6:00:97:40:75:E0:57:86:E5:6B:56:86:D2:DC:A2:63:D7:C2:2D
+      # — so v1.3.8 installs over +322 seamlessly. The app has zero users, so
+      # there is zero data-loss risk from skipping key separation. Key
+      # separation (a dedicated release key, alias "upload", via the
+      # ANDROID_RELEASE_KEYSTORE_* secrets) is DEFERRED until a real user base
+      # exists; the proper migration will be planned later, ideally with an
+      # in-app backup/export first so nobody loses data. The release build
+      # reuses ./debug.keystore restored by the "Restore Stable Signing
+      # Keystore" step above — no second keystore is decoded here.
       # app/build.gradle.kts already reads RELEASE_KEYSTORE_PATH /
       # RELEASE_KEYSTORE_PASSWORD / RELEASE_KEY_ALIAS / RELEASE_KEY_PASSWORD
       # for the release signing config (no build file change needed).
-      - name: Restore Release Signing Keystore
+      - name: Point Release Signing at Permanent Debug Keystore
         if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
-        env:
-          ANDROID_RELEASE_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
-          ANDROID_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
-          ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
-          ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          if [ -z "$ANDROID_RELEASE_KEYSTORE_BASE64" ]; then
-            echo "Release signing secrets are not configured; skipping release build."
-            echo "RELEASE_BUILD_ENABLED=false" >> "$GITHUB_ENV"
-            exit 0
-          fi
-          test -n "$ANDROID_RELEASE_KEYSTORE_PASSWORD" || { echo "::error::ANDROID_RELEASE_KEYSTORE_PASSWORD is not set."; exit 1; }
-          test -n "$ANDROID_RELEASE_KEY_PASSWORD" || { echo "::error::ANDROID_RELEASE_KEY_PASSWORD is not set."; exit 1; }
-          printf '%s' "$ANDROID_RELEASE_KEYSTORE_BASE64" | tr -d ' \t\r\n' | base64 -d > "$RUNNER_TEMP/release.keystore"
-          test -s "$RUNNER_TEMP/release.keystore"
-          keytool -list -keystore "$RUNNER_TEMP/release.keystore" -storepass "$ANDROID_RELEASE_KEYSTORE_PASSWORD" -alias "${ANDROID_RELEASE_KEY_ALIAS:-upload}" >/dev/null
+          test -f debug.keystore || { echo "::error::debug.keystore is missing — the 'Restore Stable Signing Keystore' step must run before this step."; exit 1; }
+          test -s debug.keystore
+          keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey >/dev/null
+          # Gate on the +322 identity: a mismatch means step 8 generated a fresh key or the secret is wrong — signing with it would not install over +322.
+          EXPECTED_SHA256="5C:76:B5:CD:92:0D:B2:5E:39:FD:C2:20:A7:C6:00:97:40:75:E0:57:86:E5:6B:56:86:D2:DC:A2:63:D7:C2:2D"
+          ACTUAL_SHA256=$(keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey 2>/dev/null | grep "SHA256:" | head -1 | awk '{print $NF}')
+          test "$ACTUAL_SHA256" = "$EXPECTED_SHA256" || { echo "::error::Signing key SHA-256 mismatch (expected $EXPECTED_SHA256, got ${ACTUAL_SHA256:-<none>}) — refusing to sign with the wrong key."; exit 1; }
           {
-            echo "RELEASE_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore"
-            echo "RELEASE_KEYSTORE_PASSWORD=${ANDROID_RELEASE_KEYSTORE_PASSWORD}"
-            echo "RELEASE_KEY_ALIAS=${ANDROID_RELEASE_KEY_ALIAS:-upload}"
-            echo "RELEASE_KEY_PASSWORD=${ANDROID_RELEASE_KEY_PASSWORD}"
+            echo "RELEASE_KEYSTORE_PATH=$GITHUB_WORKSPACE/debug.keystore"
+            echo "RELEASE_KEYSTORE_PASSWORD=android"
+            echo "RELEASE_KEY_ALIAS=androiddebugkey"
+            echo "RELEASE_KEY_PASSWORD=android"
             echo "RELEASE_BUILD_ENABLED=true"
           } >> "$GITHUB_ENV"
-          echo "Release keystore restored and validated."
+          echo "Release build will be signed with the permanent debug keystore (alias androiddebugkey) — same key as v1.3.7+322."
 
       - name: Assemble Release APK
         if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && env.RELEASE_BUILD_ENABLED == 'true'
@@ -428,7 +426,8 @@ jobs:
 
       - name: Verify APK Signature
         run: |
-          APK_FILE=$(find app/build/outputs/apk -name "*.apk" | head -1)
+          # v1.3.8: APK الإصدار الموقَّع صراحةً — لا «أول ملف يجده البحث».
+          APK_FILE=$(find app/build/outputs/apk/release -maxdepth 1 -name "*.apk" -print -quit)
           if [ -n "$APK_FILE" ]; then
             echo "🔍 Verifying APK Signature..."
             echo "APK: $APK_FILE"
@@ -464,19 +463,17 @@ jobs:
           SUPABASE_PUBLISHER_PASSWORD: ${{ secrets.SUPABASE_PUBLISHER_PASSWORD }}
         run: |
           set -euo pipefail
-          test -n "$SUPABASE_URL" || { echo "❌ SUPABASE_URL is not configured"; exit 1; }
-          test -n "$SUPABASE_ANON_KEY" || {
-            echo "❌ SUPABASE_ANON_KEY is not configured; set it to this project's anon/publishable API key."
-            exit 1
+          # v1.3.8: مشروع Supabase محذوف — أي فشل هنا تخطٍّ هادئ لا فشل للبناء
+          # (الإصدار يعيش على GitHub الآن)؛ إن عاد المشروع يعمل النشر من جديد.
+          skip_supabase() {
+            echo "⚠️ Supabase publish skipped: $1"
+            echo "SUPABASE_PUBLISH_ENABLED=false" >> "$GITHUB_ENV"
+            exit 0
           }
-          test -n "$SUPABASE_PUBLISHER_EMAIL" || {
-            echo "❌ SUPABASE_PUBLISHER_EMAIL is not configured."
-            exit 1
-          }
-          test -n "$SUPABASE_PUBLISHER_PASSWORD" || {
-            echo "❌ SUPABASE_PUBLISHER_PASSWORD is not configured."
-            exit 1
-          }
+          test -n "$SUPABASE_URL" || skip_supabase "SUPABASE_URL is not configured"
+          test -n "$SUPABASE_ANON_KEY" || skip_supabase "SUPABASE_ANON_KEY is not configured; set it to this project's anon/publishable API key."
+          test -n "$SUPABASE_PUBLISHER_EMAIL" || skip_supabase "SUPABASE_PUBLISHER_EMAIL is not configured."
+          test -n "$SUPABASE_PUBLISHER_PASSWORD" || skip_supabase "SUPABASE_PUBLISHER_PASSWORD is not configured."
           jq -n --arg email "$SUPABASE_PUBLISHER_EMAIL" --arg password "$SUPABASE_PUBLISHER_PASSWORD" \
             '{email: $email, password: $password}' > "$RUNNER_TEMP/supabase-login-request.json"
           LOGIN_HTTP_STATUS=$(curl --silent --show-error \
@@ -492,12 +489,11 @@ jobs:
               jq -r '[.error_code // .code // .error // "unknown", .msg // .message // .error_description // "no message"] | map(tostring) | join(": ")' \
                 "$RUNNER_TEMP/supabase-login-response.json"
             fi
-            exit 1
+            skip_supabase "Supabase publisher sign-in failed (HTTP $LOGIN_HTTP_STATUS)."
           fi
           if ! SUPABASE_PUBLISH_JWT=$(jq -er '.access_token | select(type == "string" and length > 0)' \
             "$RUNNER_TEMP/supabase-login-response.json"); then
-            echo "::error::Supabase sign-in succeeded but returned no access token."
-            exit 1
+            skip_supabase "Supabase sign-in succeeded but returned no access token."
           fi
           echo "::add-mask::$SUPABASE_PUBLISH_JWT"
           printf 'SUPABASE_PUBLISH_JWT=%s\n' "$SUPABASE_PUBLISH_JWT" >> "$GITHUB_ENV"
@@ -506,15 +502,13 @@ jobs:
             -H "apikey: $SUPABASE_ANON_KEY" \
             -H "Authorization: Bearer $SUPABASE_PUBLISH_JWT")
           if [[ "$AUTH_HTTP_STATUS" != "200" ]]; then
-            echo "::error::Supabase rejected the newly issued publisher access token (HTTP $AUTH_HTTP_STATUS)."
-            exit 1
+            skip_supabase "Supabase rejected the newly issued publisher access token (HTTP $AUTH_HTTP_STATUS)."
           fi
           JWT_ROLE=$(printf '%s' "$SUPABASE_PUBLISH_JWT" | python3 -c 'import base64,json,sys; token=sys.stdin.read(); parts=token.split("."); claims=json.loads(base64.urlsafe_b64decode(parts[1] + "=" * (-len(parts[1]) % 4))); print(str(claims.get("app_metadata", {}).get("role", "")).strip().lower())')
           case "$JWT_ROLE" in
             developer|admin|owner|مطور|مكور) ;;
             *)
-              echo "::error::The signed-in Supabase user has no authorized app_metadata.role. Set it to developer, admin, or owner before publishing."
-              exit 1
+              skip_supabase "The signed-in Supabase user has no authorized app_metadata.role. Set it to developer, admin, or owner before publishing."
               ;;
           esac
 
@@ -548,10 +542,12 @@ jobs:
           RELEASE_TAG: ${{ env.RELEASE_TAG }}
         run: |
           VERSION="${RELEASE_TAG}"
-          APK_FILE=$(find app/build/outputs/apk -name "*.apk" | head -1)
+          # v1.3.8: المرفق هو APK الإصدار الموقَّع صراحةً — لا «أول ملف يجده البحث»
+          # (كان يرفق app-debug.apk). غيابه فشل صريح: لا إصدار بلا حزمة إصدار.
+          APK_FILE=$(find app/build/outputs/apk/release -maxdepth 1 -name "*.apk" -print -quit)
 
           if [ -z "$APK_FILE" ]; then
-            echo "❌ APK not found!"
+            echo "❌ Release APK not found under app/build/outputs/apk/release — refusing to publish a debug APK."
             exit 1
           fi
 
@@ -599,6 +595,12 @@ jobs:
           VERSION_CODE: ${{ env.VERSION_CODE }}
         run: |
           set -euo pipefail
+          # v1.3.8: مشروع Supabase محذوف — تخطٍّ هادئ عند غياب JWT (الإصدار يعيش
+          # على GitHub الآن)؛ إن عاد المشروع يعمل النشر من جديد دون تغيير.
+          if [ "${SUPABASE_PUBLISH_ENABLED:-true}" = "false" ] || [ -z "${SUPABASE_PUBLISH_JWT:-}" ]; then
+            echo "⚠️ Supabase publish skipped (project unavailable); release lives on GitHub only."
+            exit 0
+          fi
           test -n "$SUPABASE_URL" || { echo "❌ SUPABASE_URL is not configured"; exit 1; }
           test -n "$SUPABASE_ANON_KEY" || {
             echo "❌ SUPABASE_ANON_KEY is not configured; set it to this project's anon/publishable API key."
@@ -616,7 +618,8 @@ jobs:
             echo "::error::Supabase rejected SUPABASE_PUBLISH_JWT (HTTP $AUTH_HTTP_STATUS). Use a current user access JWT from this same project."
             exit 1
           fi
-          APK_FILE=$(find app/build/outputs/apk -name "*.apk" | head -1)
+          # v1.3.8: بيانات حزمة الإصدار الموقَّعة صراحةً — لا «أول ملف يجده البحث».
+          APK_FILE=$(find app/build/outputs/apk/release -maxdepth 1 -name "*.apk" -print -quit)
           ASSET_NAME=$(basename "$APK_FILE")
           FILE_SIZE=$(stat -c '%s' "$APK_FILE")
           SHA256=$(sha256sum "$APK_FILE" | awk '{print $1}')
