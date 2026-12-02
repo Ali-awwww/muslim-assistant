@@ -30,9 +30,10 @@ import com.qabas.app.ui.theme.TextSecondary
 /**
  * غرفة التوجيه الموحّدة — تجمع شاشات ما قبل الإنتاج الأربع في مكان واحد:
  * الفكرة (InputScreen) ← حوار المخرج (DirectorChatScreen) ← الفهم (UnderstandingScreen) ← المخرج الذكي (AiSmartDirectorScreen).
- * الشاشات الأصلية باقية كما هي؛ هذه الشاشة وعاء يوحّدها بتبويبات، ويُستدعى كل تابب من حالته الأصلية في AppState
- * (INPUT / DIRECTOR_CHAT / UNDERSTANDING / SMART_DIRECTOR) فلا تنكسر أي نقطة تنقل قائمة.
- */
+ * الشاشات الأصلية باقية كما هي؛ هذه الشاشة وعاء يوحّدها بتبويبات، ويُستدعى كل تاب
+ * من حالته الأصلية في AppState (INPUT / UNDERSTANDING)؛ وحالتا DIRECTOR_CHAT
+  * وSMART_DIRECTOR أُزيلتا في v1.3.9 (بلا أي نقطة وصول) فلا تنكسر أي نقطة تنقل قائمة.
+*/
 @Composable
 fun UnifiedBriefScreen(
     initialTab: Int = TAB_IDEA,
