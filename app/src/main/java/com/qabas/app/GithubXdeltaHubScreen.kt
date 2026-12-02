@@ -84,7 +84,9 @@ fun GithubXdeltaHubScreen(
         mutableStateOf(prefs.getString("build_center_owner", "Ali-awwww")?.ifBlank { "Ali-awwww" } ?: "Ali-awwww")
     }
     var repoInput by remember {
-        mutableStateOf(prefs.getString("build_center_repo", "qabasapp")?.ifBlank { "qabasapp" } ?: "qabasapp")
+        // v1.3.8: أُعيدت تسمية المستودع qabasapp ← muslim-assistant؛ أي قيمة
+        // قديمة مخزنة على الجهاز تُهاجَر إلى الاسم الجديد هنا.
+        mutableStateOf(prefs.getString("build_center_repo", "muslim-assistant")?.ifBlank { "muslim-assistant" }?.takeIf { it != "qabasapp" } ?: "muslim-assistant")
     }
     var isEditingRepo by remember { mutableStateOf(false) }
 
@@ -96,7 +98,7 @@ fun GithubXdeltaHubScreen(
             .edit().remove("build_center_token").apply()
         if (!isDevMode) {
             ownerInput = "Ali-awwww"
-            repoInput = "qabasapp"
+            repoInput = "muslim-assistant"
         }
     }
 
@@ -158,7 +160,7 @@ fun GithubXdeltaHubScreen(
         coroutineScope.launch {
             val dev = AdminGuard.isDashboardAccessAllowed(context)
             val targetRepo = if (dev) "${ownerInput.trim()}/${repoInput.trim()}"
-                else "Ali-awwww/qabasapp"
+                else "Ali-awwww/muslim-assistant"
             val res = UpdateManager.inspectGitHubRelease(
                 context = context,
                 customRepo = targetRepo,
@@ -193,9 +195,9 @@ fun GithubXdeltaHubScreen(
             return
         }
         val owner = ownerInput.trim().ifBlank { "Ali-awwww" }
-        val repo = repoInput.trim().ifBlank { "qabasapp" }
-        if (!owner.equals("Ali-awwww", ignoreCase = true) || !repo.equals("qabasapp", ignoreCase = true)) {
-            dispatchMessage = "إرسال التوليد متاح للمستودع الرسمي Ali-awwww/qabasapp فقط"
+        val repo = repoInput.trim().ifBlank { "muslim-assistant" }
+        if (!owner.equals("Ali-awwww", ignoreCase = true) || !repo.equals("muslim-assistant", ignoreCase = true)) {
+            dispatchMessage = "إرسال التوليد متاح للمستودع الرسمي Ali-awwww/muslim-assistant فقط"
             return
         }
         isDispatching = true
@@ -242,7 +244,7 @@ fun GithubXdeltaHubScreen(
     LaunchedEffect(trackingRun) {
         if (!trackingRun) return@LaunchedEffect
         val owner = ownerInput.trim().ifBlank { "Ali-awwww" }
-        val repo = repoInput.trim().ifBlank { "qabasapp" }
+        val repo = repoInput.trim().ifBlank { "muslim-assistant" }
         repeat(24) {
             kotlinx.coroutines.delay(30000)
             val info = UpdateManager.fetchLatestXdeltaRun(owner, repo, null).getOrNull()
@@ -279,7 +281,7 @@ fun GithubXdeltaHubScreen(
             RepoVaultManager.addOrUpdateRepo(
                 context = context,
                 entry = RepoVaultEntry(
-                    id = "repo_ali_awwww_qabasapp",
+                    id = "repo_ali_awwww_qabasapp", // v1.3.8: مفتاح الخزانة ثابت عمداً — تغييره يفقد الربط بالمستودع المخزن
                     owner = ownerInput.trim(),
                     repo = repoInput.trim(),
                     token = "",
@@ -296,7 +298,7 @@ fun GithubXdeltaHubScreen(
 
     fun resetToOfficialDefaults() {
         ownerInput = "Ali-awwww"
-        repoInput = "qabasapp"
+        repoInput = "muslim-assistant"
         saveRepoCredentials()
     }
 

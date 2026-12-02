@@ -975,7 +975,7 @@ fun AboutUsAndVersionScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text("قناة تحديثات GitHub المباشرة:", color = qabasTextSecondary(), fontFamily = NotoSansFont, fontSize = 11.sp)
-                            Text("Ali-awwww/qabasapp (xdelta3) ⚡", color = theme.primary, fontFamily = RobotoMonoFont, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                            Text("Ali-awwww/muslim-assistant (xdelta3) ⚡", color = theme.primary, fontFamily = RobotoMonoFont, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
                         }
 
                         Spacer(modifier = Modifier.height(12.dp))

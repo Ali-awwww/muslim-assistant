@@ -324,21 +324,35 @@ fun SettingsScreen(
         UpdateDownloadService.start(context, info, forceFull)
     }
 
+    // فحص تلقائي عند فتح الإعدادات — صادق (v1.3.8): checkRemoteVersionDetailed
+    // يميّز الفشل عن «لا تحديث»؛ فعند الفشل يُقال ذلك صراحةً بدل الصمت الذي
+    // كان يوهم بأن النسخة محدَّثة. «محدَّث» و«تخطٍّ» يبقيان صامتين هنا.
     LaunchedEffect(Unit) {
         if (updateState == null) {
             updateState = "checking..."
             runCatching {
-                val info = VersionManager.checkRemoteVersion(context)
-                if (info != null) {
-                    updateInfo = info
-                    updateState = "found"
-                    showUpdateDialog = true
-                    prefs.edit().putString("last_release_notes", info.releaseNotes).apply()
-                } else {
-                    updateState = null
+                VersionManager.checkRemoteVersionDetailed(context)
+            }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onSuccess { result ->
+                when (result) {
+                    is UpdateManager.UpdateCheckResult.Available -> {
+                        val info = result.info
+                        updateInfo = info
+                        updateState = "found"
+                        showUpdateDialog = true
+                        prefs.edit().putString("last_release_notes", info.releaseNotes).apply()
+                    }
+                    UpdateManager.UpdateCheckResult.UpToDate,
+                    UpdateManager.UpdateCheckResult.Skipped -> {
+                        updateState = null
+                    }
+                    UpdateManager.UpdateCheckResult.Failed -> {
+                        updateState = null
+                        Toast.makeText(context, "تعذّر الوصول إلى خادم التحديثات، تحقق من اتصال الإنترنت وحاول لاحقاً.", Toast.LENGTH_LONG).show()
+                    }
                 }
-            }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure {
+            }.onFailure {
                 updateState = null
+                Toast.makeText(context, "تعذر فحص التحديثات. تحقق من الاتصال.", Toast.LENGTH_LONG).show()
             }
         }
     }

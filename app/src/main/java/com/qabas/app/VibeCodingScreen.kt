@@ -1508,9 +1508,9 @@ private fun VibePreviewTab() {
         }
     }
 
-    // (المرحلة 6) تنزيل أحدث إصدار منشور من CI: المصدر الوحيد هو قناة التحديث
-    // المعتمدة (UpdateManager.checkForUpdate ← صف الإصدار في Supabase، الذي
-    // ينشره سير العمل تلقائياً بعد كل بناء ناجح) — لا مسار URL جديد.
+    // (المرحلة 6) تنزيل أحدث إصدار منشور من CI: المصدر الأول صف الإصدار في
+    // Supabase، وعند تعذّره يقرأ UpdateManager أحدث إصدار من GitHub releases
+    // العام (v1.3.8) — لا مسار URL جديد.
     // start() يسجّل التنزيل في مركز التنزيلات بنفسه ثم يشغّل خدمة التنزيل،
     // فيظهر التنزيل وتقدمه في المركز.
     fun downloadLatestApprovedBuild() {
@@ -1518,17 +1518,29 @@ private fun VibePreviewTab() {
         downloadMessage = "يُفحص أحدث إصدار منشور…"
         downloadTone = VibeMessageTone.SUCCESS
         scope.launch {
-            val info = runCatching {
-                UpdateManager.checkForUpdate(context, force = true)
+            // فحص صادق (v1.3.8): يميّز «لا يوجد أحدث» عن «تعذّر الوصول» بدل
+            // رسالة واحدة مبهمة كانت تخلط الحالتين.
+            val result = runCatching {
+                UpdateManager.checkForUpdateDetailed(context, force = true)
             }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
             downloadingBuild = false
-            if (info == null) {
-                downloadMessage = "لا يوجد إصدار منشور للتنزيل بعد — تأكد أن البناء نجح وأن الإصدار نُشر."
-                downloadTone = VibeMessageTone.ERROR
-            } else {
-                UpdateDownloadService.start(context, info, forceFull = false)
-                downloadMessage = "بدأ تنزيل الإصدار ${info.versionName} — تقدّمه في مركز التنزيلات."
-                downloadTone = VibeMessageTone.SUCCESS
+            when (result) {
+                is UpdateManager.UpdateCheckResult.Available -> {
+                    val info = result.info
+                    UpdateDownloadService.start(context, info, forceFull = false)
+                    downloadMessage = "بدأ تنزيل الإصدار ${info.versionName} — تقدّمه في مركز التنزيلات."
+                    downloadTone = VibeMessageTone.SUCCESS
+                }
+                UpdateManager.UpdateCheckResult.UpToDate -> {
+                    downloadMessage = "لا يوجد إصدار أحدث من النسخة المثبّتة — أنت على أحدث إصدار."
+                    downloadTone = VibeMessageTone.SUCCESS
+                }
+                UpdateManager.UpdateCheckResult.Failed,
+                UpdateManager.UpdateCheckResult.Skipped,
+                null -> {
+                    downloadMessage = "تعذّر الوصول إلى خادم التحديثات — تحقق من اتصال الإنترنت وحاول لاحقاً."
+                    downloadTone = VibeMessageTone.ERROR
+                }
             }
         }
     }

@@ -28,7 +28,10 @@ import java.util.concurrent.TimeUnit
 object UpdateManager {
 
     private const val TAG = "UpdateManager"
-    private const val DEFAULT_REPO = "Ali-awwww/qabasapp"
+    private const val DEFAULT_REPO = "Ali-awwww/muslim-assistant"
+
+    /** البادئة الوحيدة المقبولة لروابط تنزيل التحديثات (تثبيت ضد توجيه التنزيل لمضيف آخر). */
+    private const val RELEASE_DOWNLOAD_PREFIX = "https://github.com/Ali-awwww/muslim-assistant/releases/download/"
 
     const val DEFAULT_AUTO_CHECK_INTERVAL_HOURS = AutoUpdateIntervalPolicy.DEFAULT_INTERVAL_HOURS
     private const val PREF_AUTO_CHECK_INTERVAL_HOURS = "update_check_interval_hours"
@@ -423,8 +426,9 @@ object UpdateManager {
             val prefs = context.getSharedPreferences("qabas_prefs", Context.MODE_PRIVATE)
             val currentVersionCode = getCurrentVersionCode(context)
             try {
-                // Supabase is the sole authority for distribution. GitHub is used only
-                // by the verified developer release-management screen.
+                // v1.3.8: Supabase مصدر أول متى ما عاد؛ وعند تعذّره (مشروعه محذوف
+                // حالياً) يقرأ الفحص أحدث إصدار من GitHub releases العام بنفس
+                // ضمانات الثقة (بادئة مثبّتة + SHA-256) — انظر checkGitHubReleasesFallback.
                 val active = SupabaseServices.Database.getLatestActiveUpdateOrThrow()
                 prefs.edit().putLong(PREF_LAST_CHECK, System.currentTimeMillis()).apply()
 
@@ -437,13 +441,11 @@ object UpdateManager {
                     Log.d(TAG, "ℹ️ No approved build newer than installed build")
                     return@withContext UpdateCheckResult.UpToDate
                 }
-                if (!active.downloadUrl.startsWith(
-                        "https://github.com/Ali-awwww/qabasapp/releases/download/"
-                    )
-                ) {
-                    withContext(Dispatchers.Main) { setPendingUpdate(null) }
-                    Log.e(TAG, "Rejected approved update with an untrusted APK URL")
-                    return@withContext UpdateCheckResult.Failed
+                if (!active.downloadUrl.startsWith(RELEASE_DOWNLOAD_PREFIX)) {
+                    // صف غير موثوق في Supabase يُهمل كاملاً ويُفحص GitHub بدلاً منه
+                    // (لا يُرفض التحديث نهائياً بسبب صف معطوب).
+                    Log.e(TAG, "Rejected approved update with an untrusted APK URL; falling back to GitHub releases")
+                    return@withContext checkGitHubReleasesFallback(context, currentVersionCode)
                 }
 
                 prefs.edit()
@@ -465,7 +467,7 @@ object UpdateManager {
                     // المقيدين بنفس البادئة)، فيكفي صف معطوب في Supabase
                     // لتوجيه التنزيل إلى مضيف آخر.
                     deltaUrl = active.deltaUrl
-                    ?.takeIf { it.startsWith("https://github.com/Ali-awwww/qabasapp/releases/download/") }
+                    ?.takeIf { it.startsWith(RELEASE_DOWNLOAD_PREFIX) }
                     ?.takeIf { baseMatches && !deltaHash.isNullOrBlank() },
                     apkUrl = active.downloadUrl,
                     releaseNotes = sanitizePublicReleaseNotes(active.releaseNotes).ifBlank {
@@ -482,12 +484,75 @@ object UpdateManager {
                     )
                 )
             } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
-                // Fail closed: never bypass an unavailable control plane by selecting
-                // the newest GitHub release automatically.
-                Log.e(TAG, "❌ Supabase update check failed; distribution paused safely: ${e.message}")
-                UpdateCheckResult.Failed
+                // Fail closed: عند تعذّر Supabase يُجرَّب بديل GitHub العام بنفس
+                // ضمانات الثقة (بادئة مثبّتة + SHA-256)؛ وإن تعذّر هو أيضاً
+                // فالنتيجة Failed — لا ادعاء «محدَّث» أبداً دون رد ناجح.
+                Log.e(TAG, "❌ Supabase update check failed; trying GitHub releases fallback: ${e.message}")
+                return@withContext checkGitHubReleasesFallback(context, currentVersionCode)
             }
         }
+
+
+    /**
+     * بديل GitHub العام عند تعذّر Supabase (v1.3.8 — C2).
+     * يقرأ أحدث إصدار من GitHub releases العام عبر getAdminGitHubReleases
+     * (المصدر نفسه الذي تستخدمه شاشة إدارة الإصدارات للمطور): يُقبل APK فقط
+     * من بادئة الإصدارات الرسمية المثبّتة، مع SHA-256 من بيانات الإصدار نفسه،
+     * والدلتا فقط عندما تطابق الحزمة المثبّتة فعلاً (رقم البناء + بصمة SHA-256).
+     * Supabase يبقى المصدر الأول متى ما عاد؛ هذا البديل لا يعمل إلا عند
+     * فشله أو رفض بياناته غير الموثوقة. لا يدّعي «محدَّث» أبداً دون رد ناجح.
+     */
+    private suspend fun checkGitHubReleasesFallback(
+        context: Context,
+        currentVersionCode: Int
+    ): UpdateCheckResult {
+        val prefs = context.getSharedPreferences("qabas_prefs", Context.MODE_PRIVATE)
+        val latest = runCatching { getAdminGitHubReleases(context).getOrNull()?.firstOrNull() }
+            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+            .getOrNull()
+        if (latest == null) {
+            Log.e(TAG, "❌ GitHub releases fallback failed: no readable release")
+            return UpdateCheckResult.Failed
+        }
+        // نجاح القراءة يُسجَّل كفحص ناجح حتى يعمل الفاصل الزمني للفحص التلقائي.
+        prefs.edit().putLong(PREF_LAST_CHECK, System.currentTimeMillis()).apply()
+        if (latest.versionCode <= currentVersionCode) {
+            withContext(Dispatchers.Main) { setPendingUpdate(null) }
+            Log.d(TAG, "ℹ️ GitHub fallback: no release newer than installed build")
+            return UpdateCheckResult.UpToDate
+        }
+        if (!latest.apkUrl.startsWith(RELEASE_DOWNLOAD_PREFIX)) {
+            withContext(Dispatchers.Main) { setPendingUpdate(null) }
+            Log.e(TAG, "Rejected GitHub release with an untrusted APK URL")
+            return UpdateCheckResult.Failed
+        }
+        // الدلتا فقط عندما بُنيت من الحزمة المثبّتة فعلاً.
+        val installedApk = File(context.applicationInfo.sourceDir)
+        val baseMatches = latest.baseVersionCode == currentVersionCode &&
+            isSha256Valid(installedApk, latest.baseSha256Hash)
+        val deltaHash = latest.deltaSha256Hash?.takeIf { it.matches(Regex("(?i)[0-9a-f]{64}")) }
+        return UpdateCheckResult.Available(
+            UpdateInfo(
+                versionName = latest.versionName,
+                versionCode = latest.versionCode,
+                deltaUrl = latest.deltaUrl
+                    ?.takeIf { it.startsWith(RELEASE_DOWNLOAD_PREFIX) }
+                    ?.takeIf { baseMatches && !deltaHash.isNullOrBlank() },
+                apkUrl = latest.apkUrl,
+                releaseNotes = sanitizePublicReleaseNotes(latest.releaseNotes).ifBlank {
+                    "إصدار جديد متاح للتحميل والتثبيت 🚀"
+                },
+                deltaSize = latest.deltaSize,
+                apkSize = latest.apkSize,
+                xdeltaUrls = emptyMap(),
+                isForce = false,
+                checksum = deltaHash?.takeIf { baseMatches },
+                baseApkSha256 = latest.baseSha256Hash?.takeIf { baseMatches },
+                releaseUrl = latest.releaseUrl.takeIf { UpdateChannelFacade.isVerifiedDeveloper() },
+                apkSha256 = latest.sha256Hash?.takeIf { it.isNotBlank() }
+            )
+        )
+    }
 
     /**
      * يمثّل دلتا واحدة مرفقة بالريليز مع الأساس الذي بُنيت منه.
@@ -591,25 +656,32 @@ object UpdateManager {
                     val versionName = tag.removePrefix("v").substringBefore("+").trim()
                     if (versionCode <= 0 || versionName.isBlank()) continue
                     val assets = release.optJSONArray("assets") ?: continue
+                    // v1.3.8: يُفضَّل APK الإصدار الموقَّع على apk التصحيح عند وجودهما
+                    // معاً في الإصدار نفسه؛ ويُقبل التصحيح وحده عند غياب البديل
+                    // (إصدارات ما قبل v1.3.8 لا تحمل غير app-debug.apk).
                     var selectedName: String? = null
                     var selectedUrl: String? = null
                     var selectedSize = 0L
                     var selectedDigest: String? = null
-                    for (assetIndex in 0 until assets.length()) {
-                        val asset = assets.optJSONObject(assetIndex) ?: continue
-                        val name = asset.optString("name", "")
-                        val url = asset.optString("browser_download_url", "")
-                        val size = asset.optLong("size", 0L)
-                        if (name.endsWith(".apk", ignoreCase = true) &&
-                            url.startsWith("https://github.com/$targetRepo/releases/download/") &&
-                            size > selectedSize
-                        ) {
-                            selectedName = name
-                            selectedUrl = url
-                            selectedSize = size
-                            val digest = asset.optString("digest", "").removePrefix("sha256:")
-                            selectedDigest = digest.takeIf { it.matches(Regex("(?i)[0-9a-f]{64}")) }?.lowercase()
+                    for (preferRelease in listOf(true, false)) {
+                        for (assetIndex in 0 until assets.length()) {
+                            val asset = assets.optJSONObject(assetIndex) ?: continue
+                            val name = asset.optString("name", "")
+                            val url = asset.optString("browser_download_url", "")
+                            val size = asset.optLong("size", 0L)
+                            if (preferRelease && name.contains("debug", ignoreCase = true)) continue
+                            if (name.endsWith(".apk", ignoreCase = true) &&
+                                url.startsWith("https://github.com/$targetRepo/releases/download/") &&
+                                size > selectedSize
+                            ) {
+                                selectedName = name
+                                selectedUrl = url
+                                selectedSize = size
+                                val digest = asset.optString("digest", "").removePrefix("sha256:")
+                                selectedDigest = digest.takeIf { it.matches(Regex("(?i)[0-9a-f]{64}")) }?.lowercase()
+                            }
                         }
+                        if (selectedName != null) break
                     }
                     var deltaUrl: String? = null
                     var deltaSize = 0L
@@ -1070,7 +1142,7 @@ object UpdateManager {
                 return@withContext null
             }
             val deltaUrl = job.deltaUrl?.takeIf {
-                it.startsWith("https://github.com/Ali-awwww/qabasapp/releases/download/")
+                it.startsWith(RELEASE_DOWNLOAD_PREFIX)
             } ?: return@withContext null
             val deltaSize = job.deltaSizeBytes ?: return@withContext null
             val deltaSha = job.deltaSha256Hash?.takeIf { it.matches(Regex("(?i)[0-9a-f]{64}")) }
