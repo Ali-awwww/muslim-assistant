@@ -5,5 +5,5 @@ plugins {
   alias(libs.plugins.google.devtools.ksp) apply false
   alias(libs.plugins.secrets) apply false
   alias(libs.plugins.kotlin.serialization) apply false
-  alias(libs.plugins.google.services) apply false
+  // v1.3.8: google-services plugin removed (no real Firebase project — see app/build.gradle.kts).
 }

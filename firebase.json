@@ -1,16 +1,7 @@
 {
-  "firestore": [
-    {
-      "database": "ai-studio-android-qabasapp-8ab14567-466e-48a2-9ed5-65722eb8607b",
-      "rules": "firestore.rules"
-    }
-  ],
   "emulators": {
     "auth": {
       "port": 9099
-    },
-    "firestore": {
-      "port": 8085
     }
   }
 }
