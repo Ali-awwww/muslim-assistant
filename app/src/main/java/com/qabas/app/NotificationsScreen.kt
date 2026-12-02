@@ -1,7 +1,6 @@
 package com.qabas.app
 
 import android.content.Intent
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
@@ -28,7 +27,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qabas.app.ui.components.AppleCard
-import com.qabas.app.ui.components.AppleSegmentedControl
 import com.qabas.app.ui.components.AppleTopBar
 import com.qabas.app.ui.theme.*
 import kotlinx.coroutines.delay
@@ -44,11 +42,15 @@ import java.util.Locale
 @Composable
 fun NotificationsScreen(
     onBack: () -> Unit,
-    onOpenContentGuard: () -> Unit = {}
+    onOpenContentGuard: () -> Unit = {},
+        // v1.3.9 cleanup (D2): إعدادات الإشعارات لها بيت واحد — الإعدادات.
+        // كان تبويب «الإعدادات» هنا يصيّر NotificationSettingsScreen نفسها
+        // التي تصيّرها الإعدادات كشاشة فرعية؛ الآن هذا الرابط يفتح الإعدادات
+        // على تبويب إعدادات الإشعارات (عبر AppNavigation).
+        onOpenNotificationSettings: () -> Unit
 ) {
     val context = LocalContext.current
     val theme = QabasTheme.current
-    var selectedTab by remember { mutableIntStateOf(0) }
 
     val notifications by AppNotificationService.observeNotifications(context).collectAsState()
     val unreadCount = notifications.count { !it.isRead }
@@ -59,12 +61,6 @@ fun NotificationsScreen(
             nowMillis = System.currentTimeMillis()
             delay(1_000L)
         }
-    }
-
-    if (selectedTab == 1) {
-        BackHandler { selectedTab = 0 }
-        NotificationSettingsScreen(onBack = { selectedTab = 0 })
-        return
     }
 
     Scaffold(
@@ -110,7 +106,7 @@ fun NotificationsScreen(
                     IconButton(
                         onClick = {
                             AppSoundManager.playClick()
-                            selectedTab = 1
+                            onOpenNotificationSettings()
                         },
                         modifier = Modifier
                             .size(48.dp)
@@ -135,20 +131,8 @@ fun NotificationsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(top = 12.dp, bottom = 32.dp)
         ) {
-            item {
-                AppleSegmentedControl(
-                    items = listOf(
-                        0 to (if (unreadCount > 0) "الواردة ($unreadCount)" else "الواردة"),
-                        1 to "الإعدادات"
-                    ),
-                    selectedItem = selectedTab,
-                    onSelect = {
-                        AppSoundManager.playTab()
-                        selectedTab = it
-                    }
-                )
-            }
-
+            // v1.3.9 cleanup (D2): زال مبدّل التبويبين — بقيت «الواردة» وحدها
+                        // بعد نقل تبويب الإعدادات إلى الإعدادات؛ فلا مبدّل لتبويب واحد.
             item {
                 LivePrayerSummaryCard(nowMillis = nowMillis)
             }
@@ -169,8 +153,8 @@ fun NotificationsScreen(
                         title = Translator.tr("لا توجد إشعارات حالياً"),
                         description = Translator.tr("ستظهر هنا تنبيهات مواقيت الصلاة والأوراد الإيمانية وتنبيهات مرصد الثغور."),
                         actionButtonText = Translator.tr("ضبط إعدادات التنبيهات"),
-                        onActionClick = { selectedTab = 1 }
-                    )
+                        onActionClick = onOpenNotificationSettings
+                        }
                 }
             } else {
                 items(notifications, key = { it.id }) { notif ->
