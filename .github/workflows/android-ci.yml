@@ -268,12 +268,12 @@ jobs:
           BUILD_NUMBER: ${{ github.run_number }}
           VERSION_NAME: ${{ env.VERSION_NAME }}
           VERSION_CODE: ${{ env.VERSION_CODE }}
-# DO NOT set -Dorg.gradle.jvmargs / -Dkotlin.daemon.jvmargs here:
-# GRADLE_OPTS and command-line -D override gradle.properties (Gradle
-# precedence), so heap changes must be made ONLY in gradle.properties.
-# (2026-12-02: a stale -Xmx2048m here silently overrode gradle.properties
-# -Xmx4g and OOM-killed R8 twice in v1.3.8.)
-GRADLE_OPTS: "-XX:+UseG1GC -Dfile.encoding=UTF-8"
+          # DO NOT set -Dorg.gradle.jvmargs / -Dkotlin.daemon.jvmargs here:
+          # GRADLE_OPTS and command-line -D override gradle.properties (Gradle
+          # precedence), so heap changes must be made ONLY in gradle.properties.
+          # (2026-12-02: a stale -Xmx2048m here silently overrode gradle.properties
+          # -Xmx4g and OOM-killed R8 twice in v1.3.8.)
+          GRADLE_OPTS: "-XX:+UseG1GC -Dfile.encoding=UTF-8"
         run: |
           # Robolectric fetches the android-all framework jar from Maven
           # Central at test runtime. Maven Central rate-limits GitHub-hosted
