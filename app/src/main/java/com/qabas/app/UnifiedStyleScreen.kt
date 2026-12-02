@@ -29,9 +29,10 @@ import com.qabas.app.ui.theme.TextSecondary
  * شاشة الأنماط الموحّدة — تجمع شاشات الأساليب الثلاث في مكان واحد:
  * اختيار الأساليب (StyleSelectionScreen) + صانع النمط (CreateStyleObjectScreen) +
  * مستنسخ الأساليب (VideoStyleClonerScreen).
- * الشاشات الأصلية باقية كما هي؛ حالات التنقل القديمة (STYLE_SELECTION / CREATE_STYLE_OBJECT /
- * VIDEO_STYLE_CLONER) تدخل كل واحدة على تبويبها الصحيح.
- */
+ * الشاشات الأصلية باقية كما هي؛ حالات التنقل القديمة (STYLE_SELECTION /
+  * VIDEO_STYLE_CLONER) تدخل كل واحدة على تبويبها الصحيح، وحالة CREATE_STYLE_OBJECT
+   * أُزيلت في v1.3.9 (بلا أي نقطة وصول — صانع النمط تبويب داخل هذه الشاشة).
+*/
 @Composable
 fun UnifiedStyleScreen(
     initialTab: Int = STYLE_TAB_SELECTION,
