@@ -268,7 +268,12 @@ jobs:
           BUILD_NUMBER: ${{ github.run_number }}
           VERSION_NAME: ${{ env.VERSION_NAME }}
           VERSION_CODE: ${{ env.VERSION_CODE }}
-          GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx2048m -Dkotlin.daemon.jvmargs=\"-Xmx1536m -XX:+UseG1GC\" -XX:+UseG1GC -Dfile.encoding=UTF-8"
+# DO NOT set -Dorg.gradle.jvmargs / -Dkotlin.daemon.jvmargs here:
+# GRADLE_OPTS and command-line -D override gradle.properties (Gradle
+# precedence), so heap changes must be made ONLY in gradle.properties.
+# (2026-12-02: a stale -Xmx2048m here silently overrode gradle.properties
+# -Xmx4g and OOM-killed R8 twice in v1.3.8.)
+GRADLE_OPTS: "-XX:+UseG1GC -Dfile.encoding=UTF-8"
         run: |
           # Robolectric fetches the android-all framework jar from Maven
           # Central at test runtime. Maven Central rate-limits GitHub-hosted
@@ -288,7 +293,6 @@ jobs:
             --max-workers=2 \
             -PappVersionName="$VERSION_NAME" \
             -PappVersionCode="$VERSION_CODE" \
-              -Dkotlin.daemon.jvmargs="-Xmx1536m -XX:+UseG1GC" \
               2>&1 | tee test-output.log
             status=${PIPESTATUS[0]}
             if [ "$status" -eq 0 ]; then
@@ -313,7 +317,7 @@ jobs:
           BUILD_NUMBER: ${{ github.run_number }}
           VERSION_NAME: ${{ env.VERSION_NAME }}
           VERSION_CODE: ${{ env.VERSION_CODE }}
-          GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx2048m -Dkotlin.daemon.jvmargs=\"-Xmx1536m -XX:+UseG1GC\" -XX:+UseG1GC -Dfile.encoding=UTF-8"
+          GRADLE_OPTS: "-XX:+UseG1GC -Dfile.encoding=UTF-8"
         run: |
           ./gradlew assembleDebug \
             --stacktrace \
@@ -322,7 +326,6 @@ jobs:
             --no-build-cache \
             -PappVersionName="$VERSION_NAME" \
             -PappVersionCode="$VERSION_CODE" \
-            -Dkotlin.daemon.jvmargs="-Xmx1536m -XX:+UseG1GC"
 
       # Release signing (Ali's decision 2026-12-02, option (b)): the RELEASE
       # build is signed with the SAME permanent debug keystore that signed
@@ -366,7 +369,7 @@ jobs:
           BUILD_NUMBER: ${{ github.run_number }}
           VERSION_NAME: ${{ env.VERSION_NAME }}
           VERSION_CODE: ${{ env.VERSION_CODE }}
-          GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx2048m -Dkotlin.daemon.jvmargs=\"-Xmx1536m -XX:+UseG1GC\" -XX:+UseG1GC -Dfile.encoding=UTF-8"
+          GRADLE_OPTS: "-XX:+UseG1GC -Dfile.encoding=UTF-8"
         run: |
           ./gradlew assembleRelease \
             --stacktrace \
@@ -375,7 +378,6 @@ jobs:
             --no-build-cache \
             -PappVersionName="$VERSION_NAME" \
             -PappVersionCode="$VERSION_CODE" \
-            -Dkotlin.daemon.jvmargs="-Xmx1536m -XX:+UseG1GC"
 
       - name: Verify Release APK Signature
         if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && env.RELEASE_BUILD_ENABLED == 'true'
