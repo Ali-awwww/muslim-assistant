@@ -24,7 +24,7 @@ android {
     // قناة التحديث: CI يحقن versionCode/versionName تلقائياً لكل بناء عبر -PappVersionCode
     // و -PappVersionName، فتتزايد الأكواد والإصدارات مع كل دفع ناجح (أساس دلتا xdelta).
     versionCode = (project.findProperty("appVersionCode") as? String)?.toIntOrNull() ?: 105
-    versionName = (project.findProperty("appVersionName") as? String)?.takeIf { it.isNotBlank() } ?: "1.3.8"
+    versionName = (project.findProperty("appVersionName") as? String)?.takeIf { it.isNotBlank() } ?: "1.3.9"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     ndk {
       // Build the native xdelta engine for the ABIs required by the APK verification workflow.
