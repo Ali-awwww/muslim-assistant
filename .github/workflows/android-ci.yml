@@ -55,7 +55,7 @@ jobs:
           gradle-home-cache-cleanup: true
 
       - name: Cache Robolectric android-all artifacts
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           # Robolectric downloads the android-all framework jar for the test
           # SDK from Maven Central at test runtime (outside Gradle's cache).
