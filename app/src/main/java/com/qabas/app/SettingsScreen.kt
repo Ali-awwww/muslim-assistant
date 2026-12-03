@@ -72,15 +72,12 @@ enum class SettingsSubScreen {
     MAIN,
     UX_DESIGN_STUDIO,
     SOUND_STUDIO,
-    VIDEO_PLAYER_SETTINGS,
     SPIRITUAL_STUDIO,
-    PRO_PRODUCTION_HUB,
     COMMUNITY_SUPPORT,
     CYBER_HUD_PREVIEW,
     PERMISSIONS_HUB,
     CRASH_LOGS,
     NOTIFICATION_SETTINGS,
-    GITHUB_XDELTA_HUB,
     BUG_CAMERA_CONTROL,
     ACCESSIBILITY,
     // v1.3.9 cleanup (D2): «عن التطبيق» شاشة فرعية هنا بدل مسار ABOUT_US.
@@ -99,28 +96,12 @@ data class SearchableSetting(
     val group: String = "عام"
 )
 
-internal sealed class SettingsItemAction {
-    data class OpenSubScreen(val screen: SettingsSubScreen) : SettingsItemAction()
-    object OpenContact : SettingsItemAction()
-    /** (المرحلة 5) القسم الموحد «مفاتيحي ونماذجي» — شاشة AppState لا sub-screen. */
-    object OpenKeysAndModels : SettingsItemAction()
-}
 
-internal fun settingsItemAction(item: SearchableSetting): SettingsItemAction =
-    if (item.title.contains("مفاتيحي ونماذجي")) {
-        SettingsItemAction.OpenKeysAndModels
-    } else if (item.subScreen == SettingsSubScreen.MAIN && item.title.contains("التواصل")) {
-        SettingsItemAction.OpenContact
-    } else {
-        SettingsItemAction.OpenSubScreen(item.subScreen)
-    }
 
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
     onLogout: () -> Unit,
-    onNavigateToTasteProfile: () -> Unit = {},
-    onNavigateToPremiumUpgrade: () -> Unit = {},
     onNavigateToRules: () -> Unit = {},
     onNavigateToHistory: () -> Unit = {},
     // Batch 6 Priority 3 — guest upgrade entry point. Defaults to onLogout,
@@ -234,14 +215,9 @@ fun SettingsScreen(
         }
     }
 
-    val isDeveloperAccount = remember(accountAuthState, verifiedRole) {
-        AdminGuard.isDashboardAccessAllowed(context)
-    }
-    val canViewCrashTelemetry = remember(supabaseAuthUser) { AdminGuard.isCrashTelemetryAccessAllowed() }
     val isSyncing by UserPreferencesManager.isSyncing.collectAsState()
 
-    val allSearchableItems = remember(isLoggedInAccount, isGuest, isDeveloperAccount, userBugReports, theme) {
-        val unreadReportsCount = userBugReports.count { !it.isReadByUser }
+    val allSearchableItems = remember(theme) {
         listOf(
             SearchableSetting("الاستوديو الروحاني والمصحف الشريف", "تخصيص القراءة، الأذان، مواقيت الصلاة، والأذكار", Icons.Default.MenuBook, SettingsSubScreen.SPIRITUAL_STUDIO, listOf("قرآن", "صلاة", "أذان", "أذكار"), badge = "زاد إيماني", accentColor = theme.success, group = "العبادة والتنبيهات"),
             SearchableSetting("إعدادات الإشعارات والتنبيهات الإيمانية", "أوقات الأذان، تنبيه السحر، الفجر، الحديث اليومي", Icons.Default.NotificationsActive, SettingsSubScreen.NOTIFICATION_SETTINGS, listOf("تنبيه", "إشعار"), badge = "التنبيهات", accentColor = theme.warning, group = "العبادة والتنبيهات"),
@@ -249,19 +225,9 @@ fun SettingsScreen(
             SearchableSetting("المظهر والواجهة واللغة", "الوضع الفاتح والداكن، الألوان، الخط، ولغة التطبيق", Icons.Default.Palette, SettingsSubScreen.UX_DESIGN_STUDIO, listOf("ديزاين", "ثيم", "لغة", "خط", "مظهر"), badge = "المظهر", accentColor = theme.primary, group = "المظهر والتجربة"),
             SearchableSetting("المؤثرات الصوتية والصدى", "التحكم بالأصوات التفاعلية، مستوى الصوت، والاهتزاز", Icons.Default.GraphicEq, SettingsSubScreen.SOUND_STUDIO, listOf("صوت", "اهتزاز", "نقر"), badge = "الصوت", accentColor = theme.accent, group = "المظهر والتجربة"),
             SearchableSetting("إعدادات سهولة الوصول", "التباين العالي، تقليل الحركة، وحجم خط التطبيق", Icons.Default.AccessibilityNew, SettingsSubScreen.ACCESSIBILITY, listOf("سهولة الوصول", "تباين", "خط", "حركة"), badge = "الوصول", accentColor = theme.success, group = "المظهر والتجربة"),
-            SearchableSetting("مركز الإنتاج والذكاء الاحترافي", "هوية الذكاء، العلامة المائية، وجودة التصدير", Icons.Default.Psychology, SettingsSubScreen.PRO_PRODUCTION_HUB, listOf("ذكاء", "فيديو", "إنتاج", "علامة مائية"), badge = "الإنتاج", accentColor = Color(0xFF5856D6), group = "الإنتاج والإبداع"),
-            SearchableSetting("إعدادات مشغل الفيديو الموحد", "سرعة التشغيل، ملاءمة الصورة، وأزرار التحكم", Icons.Default.PlayCircle, SettingsSubScreen.VIDEO_PLAYER_SETTINGS, listOf("فيديو", "مشغل", "سرعة"), badge = "المشغل", accentColor = theme.primary, group = "الإنتاج والإبداع"),
             SearchableSetting("النظام والبيانات والمجتمع", "النسخ الاحتياطي، الذاكرة، السياسات، والروابط الرسمية", Icons.Default.SettingsSuggest, SettingsSubScreen.COMMUNITY_SUPPORT, listOf("كاش", "نظام", "بيانات", "احتياطي"), badge = "البيانات", accentColor = Color(0xFF5856D6), group = "البيانات والحساب"),
-            SearchableSetting("مفاتيحي ونماذجي", "مفاتيح API والنماذج السحابية والمحلية في مكان واحد", Icons.Default.VpnKey, SettingsSubScreen.MAIN, listOf("مفاتيح", "نماذج", "مفتاح", "API", "نموذج"), badge = "المفاتيح", accentColor = theme.primary, group = "البيانات والحساب"),
             SearchableSetting("إعدادات كاميرا البلاغات", "التحكم بزر الكاميرا العائم المستخدم لإرسال البلاغات", Icons.Default.CameraAlt, SettingsSubScreen.BUG_CAMERA_CONTROL, listOf("كاميرا", "بلاغ", "خطأ"), badge = "البلاغات", accentColor = theme.primary, group = "التواصل والمساندة")
-        ).let { base ->
-            val withDeveloperSettings = if (isDeveloperAccount) {
-                base + SearchableSetting("أدوات المطور وتحديثات xdelta", "فحص الإصدارات والتشخيص المتقدم لمستودع خادم المسلم", Icons.Default.CloudSync, SettingsSubScreen.GITHUB_XDELTA_HUB, listOf("تحديث", "جيتهاب", "xdelta", "مطور"), badge = "للمطور", accentColor = theme.destructive, group = "أدوات المطور")
-            } else base
-            if (isLoggedInAccount) withDeveloperSettings + SearchableSetting(
-                "مركز التواصل مع المطور", "متابعة بلاغاتك والتواصل مع المطور داخل محادثة موحدة", Icons.Default.SupportAgent, SettingsSubScreen.MAIN, listOf("دعم", "دردشة", "مساعدة"), badge = if (unreadReportsCount > 0) "$unreadReportsCount ردود جديدة" else "التواصل", accentColor = if (unreadReportsCount > 0) theme.warning else theme.primary, badgeColor = if (unreadReportsCount > 0) theme.warning else null, group = "التواصل والمساندة")
-            else withDeveloperSettings
-        }
+        )
     }
 
     val filteredSettings = remember(settingsSearchQuery, allSearchableItems) {
@@ -275,20 +241,6 @@ fun SettingsScreen(
         }
     }
 
-    var accountsList by remember { mutableStateOf(SocialAccountManager.getAccounts(context)) }
-    // ق104: حالة الحوارات محفوظة عبر التدوير مع البحث والتنقل أعلاه.
-    var linkDialogState by rememberSaveable { mutableStateOf<String?>(null) }
-    var isLinking by remember { mutableStateOf(false) }
-
-    val selectedPlatform = remember(linkDialogState, accountsList) {
-        accountsList.find { it.id == linkDialogState }
-    }
-    var customHandle by rememberSaveable(selectedPlatform) {
-        mutableStateOf(selectedPlatform?.handle ?: "")
-    }
-    var customToken by rememberSaveable(selectedPlatform) {
-        mutableStateOf(if (selectedPlatform != null) SocialAccountManager.getAccessToken(context, selectedPlatform.id) else "")
-    }
 
     var updateState by remember { mutableStateOf<String?>(null) }
     var updateInfo by remember { mutableStateOf<UpdateManager.UpdateInfo?>(null) }
@@ -367,96 +319,7 @@ fun SettingsScreen(
         }
     }
 
-    val isDevMode = isDeveloperAccount
 
-    // Dialog: Link social account
-    if (linkDialogState != null && selectedPlatform != null) {
-        AlertDialog(
-            onDismissRequest = { if (!isLinking) linkDialogState = null },
-            containerColor = theme.cardSurface,
-            shape = RoundedCornerShape(18.dp),
-            title = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = when (selectedPlatform.id) {
-                            "youtube" -> Icons.Default.OndemandVideo
-                            "tiktok" -> Icons.Default.MusicVideo
-                            else -> Icons.Default.CameraAlt
-                        },
-                        contentDescription = null,
-                        tint = theme.primary,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        Translator.tr("إعدادات ربط ") + selectedPlatform.name,
-                        color = theme.textPrimary,
-                        fontFamily = CairoFont,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
-                    )
-                }
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        Translator.tr("اربط حسابك لإدارة النشر والتصدير إلى ") + selectedPlatform.name,
-                        color = theme.textSecondary,
-                        fontFamily = NotoSansFont,
-                        fontSize = 13.sp
-                    )
-                    OutlinedTextField(
-                        value = customHandle,
-                        onValueChange = { customHandle = it },
-                        label = { Text(Translator.tr("اسم المستخدم أو المعرف (Handle)"), fontSize = 12.sp) },
-                        placeholder = { Text("@username") },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = customToken,
-                        onValueChange = { customToken = it },
-                        label = { Text(Translator.tr("رمز الوصول (Access Token / API Key)"), fontSize = 12.sp) },
-                        placeholder = { Text(Translator.tr("اختياري — للنشر المباشر")) },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        singleLine = true
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        isLinking = true
-                        coroutineScope.launch {
-                            SocialAccountManager.toggleConnection(
-                                context,
-                                selectedPlatform.id,
-                                isConnected = customHandle.isNotBlank(),
-                                handle = customHandle.trim(),
-                                apiToken = customToken.trim()
-                            )
-                            accountsList = SocialAccountManager.getAccounts(context)
-                            isLinking = false
-                            linkDialogState = null
-                            Toast.makeText(context, "تم حفظ بيانات الحساب بنجاح", Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = theme.primary, contentColor = theme.onPrimary),
-                    enabled = !isLinking,
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Text(Translator.tr("حفظ"), fontFamily = CairoFont, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { linkDialogState = null }, enabled = !isLinking) {
-                    Text(Translator.tr("إلغاء"), color = theme.textSecondary, fontFamily = CairoFont)
-                }
-            }
-        )
-    }
 
     AnimatedContent(
         targetState = currentSubScreen,
@@ -514,7 +377,6 @@ fun SettingsScreen(
                             isAdmin = isAdmin,
                             isGuest = isGuest,
                             isRelative = isRelative,
-                            onUpgrade = onNavigateToPremiumUpgrade,
                             onAvatarClick = { showAvatarPicker = true },
                             context = context
                         )
@@ -678,19 +540,7 @@ fun SettingsScreen(
                                     badgeColor = item.badgeColor ?: item.accentColor,
                                     accentColor = item.accentColor,
                                     onClick = {
-                                        when (val action = settingsItemAction(item)) {
-                                            SettingsItemAction.OpenContact -> {
-                                                AppSoundManager.playClick()
-                                                AppNavigator.navigateTo(AppState.REQUEST_CHAT)
-                                            }
-                                            SettingsItemAction.OpenKeysAndModels -> {
-                                                AppSoundManager.playClick()
-                                                AppNavigator.navigateTo(AppState.MY_KEYS)
-                                            }
-                                            is SettingsItemAction.OpenSubScreen -> {
-                                                currentSubScreen = action.screen
-                                            }
-                                        }
+                                        currentSubScreen = item.subScreen
                                     }
                                 )
                             }
@@ -711,19 +561,7 @@ fun SettingsScreen(
                                         badgeColor = item.badgeColor ?: item.accentColor,
                                         accentColor = item.accentColor,
                                         onClick = {
-                                            when (val action = settingsItemAction(item)) {
-                                                SettingsItemAction.OpenContact -> {
-                                                    AppSoundManager.playClick()
-                                                    AppNavigator.navigateTo(AppState.REQUEST_CHAT)
-                                                }
-                                                SettingsItemAction.OpenKeysAndModels -> {
-                                                    AppSoundManager.playClick()
-                                                    AppNavigator.navigateTo(AppState.MY_KEYS)
-                                                }
-                                                is SettingsItemAction.OpenSubScreen -> {
-                                                    currentSubScreen = action.screen
-                                                }
-                                            }
+                                            currentSubScreen = item.subScreen
                                         }
                                     )
                                 }
@@ -811,29 +649,6 @@ fun SettingsScreen(
                 }
             }
 
-            SettingsSubScreen.PRO_PRODUCTION_HUB -> {
-                SubScreenScaffold(
-                    title = "مركز الإنتاج والذكاء الاحترافي",
-                    icon = Icons.Default.Psychology,
-                    onBack = { currentSubScreen = SettingsSubScreen.MAIN },
-                    bottomBar = bottomBar
-                ) {
-                    SettingsActionCard(
-                        title = "هوية الذكاء الاصطناعي",
-                        subtitle = "تنسيق نبرة وأسلوب المخرج الذكي",
-                        icon = Icons.Default.AutoAwesome,
-                        accentColor = Color(0xFF5856D6),
-                        content = { AiIdentitySection(onNavigateToTasteProfile) }
-                    )
-                    SettingsActionCard(
-                        title = "العلامة المائية وجودة التصدير",
-                        subtitle = "تخصيص الشعار والأبعاد الافتراضية",
-                        icon = Icons.Default.VideoSettings,
-                        accentColor = theme.primary,
-                        content = { StudioWatermarkPreferencesSection() }
-                    )
-                }
-            }
 
             SettingsSubScreen.COMMUNITY_SUPPORT -> {
                 SubScreenScaffold(
@@ -851,7 +666,6 @@ fun SettingsScreen(
                         content = {
                             StorageAndBackupSection(
                                 cacheSizeBytes = cacheSizeBytes,
-                                isDeveloper = isAdmin || isDevMode,
                                 onClearCache = {
                                     coroutineScope.launch {
                                         withContext(Dispatchers.IO) { clearTemporaryCache(context) }
@@ -899,24 +713,13 @@ fun SettingsScreen(
                     )
 
                     SettingsGroupHeader(Translator.tr("الدعم والتشخيص"))
-                    if (isLoggedInAccount) {
-                        SettingsActionCard(
-                            title = "سجل بلاغاتي واقتراحاتي",
-                            subtitle = "متابعة حالة الأعطال والاقتراحات وردود الدعم",
-                            icon = Icons.Default.ListAlt,
-                            accentColor = theme.warning,
-                            onClick = { AppNavigator.navigateTo(AppState.REQUEST_CHAT) }
-                        )
-                    }
-                    if (canViewCrashTelemetry) {
-                        SettingsActionCard(
-                            title = "سجل الانهيارات والأعطال (Crash Guard)",
-                            subtitle = "تشخيص الأعطال الحية وتصدير التقارير",
-                            icon = Icons.Default.BugReport,
-                            accentColor = theme.destructive,
-                            onClick = { currentSubScreen = SettingsSubScreen.CRASH_LOGS }
-                        )
-                    }
+                    SettingsActionCard(
+                        title = "سجل الانهيارات والأعطال (Crash Guard)",
+                        subtitle = "تشخيص الأعطال الحية وتصدير التقارير",
+                        icon = Icons.Default.BugReport,
+                        accentColor = theme.destructive,
+                        onClick = { currentSubScreen = SettingsSubScreen.CRASH_LOGS }
+                    )
                 }
             }
 
@@ -932,12 +735,6 @@ fun SettingsScreen(
                 )
             }
 
-            SettingsSubScreen.VIDEO_PLAYER_SETTINGS -> {
-                UnifiedVideoPlayerSettingsScreen(
-                    onBack = { currentSubScreen = SettingsSubScreen.MAIN },
-                    bottomBar = bottomBar
-                )
-            }
 
             SettingsSubScreen.PERMISSIONS_HUB -> {
                 AppPermissionsHubScreen(
@@ -946,15 +743,9 @@ fun SettingsScreen(
             }
 
             SettingsSubScreen.CRASH_LOGS -> {
-                if (canViewCrashTelemetry) {
-                    CrashLogsHubScreen(
-                        onBack = { currentSubScreen = SettingsSubScreen.COMMUNITY_SUPPORT }
-                    )
-                } else {
-                    // ق104: كان إعادة التوجيه كتابة حالة أثناء التركيب
-                    // (تأثير جانبي في التركيب)؛ الآن في LaunchedEffect.
-                    LaunchedEffect(Unit) { currentSubScreen = SettingsSubScreen.COMMUNITY_SUPPORT }
-                }
+                CrashLogsHubScreen(
+                    onBack = { currentSubScreen = SettingsSubScreen.COMMUNITY_SUPPORT }
+                )
             }
 
             SettingsSubScreen.NOTIFICATION_SETTINGS -> {
@@ -977,21 +768,10 @@ fun SettingsScreen(
                 )
             }
 
-            SettingsSubScreen.GITHUB_XDELTA_HUB -> {
-                if (!isDeveloperAccount) {
-                    // ق104: كتابة حالة أثناء التركيب — نُقلت إلى LaunchedEffect (كما في CRASH_LOGS أعلاه).
-                    LaunchedEffect(Unit) { currentSubScreen = SettingsSubScreen.MAIN }
-                } else {
-                    GithubXdeltaHubScreen(
-                        onBack = { currentSubScreen = SettingsSubScreen.MAIN }
-                    )
-                }
-            }
 
             SettingsSubScreen.BUG_CAMERA_CONTROL -> {
                 BugCameraSettingsScreen(
                     onBack = { currentSubScreen = SettingsSubScreen.MAIN },
-                    onOpenMyReports = { AppNavigator.navigateTo(AppState.REQUEST_CHAT) }
                 )
             }
 
