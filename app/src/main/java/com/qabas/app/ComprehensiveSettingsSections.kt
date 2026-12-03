@@ -459,153 +459,6 @@ fun SpiritualPreferencesSection() {
     }
 }
 
-/**
- * 3. قسم إعدادات المونتاج والعلامة المائية وصناعة المحتوى
- */
-@Composable
-fun StudioWatermarkPreferencesSection() {
-    val context = LocalContext.current
-    val theme = QabasTheme.current
-    val watermarkEnabled by UserPreferencesManager.watermarkEnabled.collectAsState()
-    val watermarkText by UserPreferencesManager.watermarkText.collectAsState()
-    val watermarkPosition by UserPreferencesManager.watermarkPosition.collectAsState()
-    val defaultAspectRatio by UserPreferencesManager.defaultAspectRatio.collectAsState()
-    val autoSaveToGallery by UserPreferencesManager.autoSaveToGallery.collectAsState()
-
-    var editingWatermarkText by remember(watermarkText) { mutableStateOf(watermarkText) }
-
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        SettingToggleRow(
-            title = "تضمين علامتك المائية / اسم قناتك",
-            subtitle = "إضافة توقيعك الشخصي على مقاطع الريلز والفيديوهات المنتجة",
-            checked = watermarkEnabled,
-            onCheckedChange = { UserPreferencesManager.setWatermarkEnabled(context, it) }
-        )
-
-        if (watermarkEnabled) {
-            OutlinedTextField(
-                value = editingWatermarkText,
-                onValueChange = {
-                    editingWatermarkText = it
-                    UserPreferencesManager.setWatermarkText(context, it)
-                },
-                label = { Text("نص العلامة المائية (مثال: @qabas_channel)", fontFamily = CairoFont, fontSize = 12.sp) },
-                leadingIcon = { Icon(Icons.Default.AlternateEmail, contentDescription = null, tint = theme.primary) },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = theme.primary,
-                    unfocusedBorderColor = theme.separator,
-                    focusedTextColor = theme.textPrimary,
-                    unfocusedTextColor = theme.textPrimary
-                ),
-                shape = RoundedCornerShape(12.dp),
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Text("موضع العلامة المائية في الفيديو", color = theme.textSecondary, fontFamily = CairoFont, fontSize = 12.sp)
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    listOf(
-                        "BOTTOM_RIGHT" to "أسفل اليمين",
-                        "BOTTOM_LEFT" to "أسفل اليسار",
-                        "TOP_RIGHT" to "أعلى اليمين",
-                        "TOP_LEFT" to "أعلى اليسار"
-                    ).forEach { (posKey, posLabel) ->
-                        val isSelected = watermarkPosition == posKey
-                        Surface(
-                            onClick = { UserPreferencesManager.setWatermarkPosition(context, posKey) },
-                            modifier = Modifier.weight(1f).heightIn(min = 42.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) theme.primary else theme.secondarySurface.copy(alpha = 0.7f)
-                        ) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) {
-                                Text(
-                                    text = posLabel,
-                                    color = if (isSelected) theme.onPrimary else theme.textPrimary,
-                                    fontFamily = CairoFont,
-                                    fontSize = 10.5.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        HorizontalDivider(color = theme.separator.copy(alpha = 0.45f), thickness = 0.5.dp)
-
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.AspectRatio, contentDescription = null, tint = theme.primary, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("نسبة الأبعاد الافتراضية للمقاطع", color = theme.textPrimary, fontFamily = CairoFont, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                listOf(
-                    "9:16" to ("9:16 عمودي" to "ريلز وتيك توك"),
-                    "1:1" to ("1:1 مربع" to "إنستغرام"),
-                    "16:9" to ("16:9 أفقي" to "يوتيوب")
-                ).forEach { (ratioKey, info) ->
-                    val (title, sub) = info
-                    val isSelected = defaultAspectRatio == ratioKey
-                    Surface(
-                        onClick = { UserPreferencesManager.setDefaultAspectRatio(context, ratioKey) },
-                        modifier = Modifier.weight(1f),
-                        color = if (isSelected) theme.primary.copy(alpha = 0.14f) else theme.secondarySurface.copy(alpha = 0.55f),
-                        border = BorderStroke(if (isSelected) 1.5.dp else 0.5.dp, if (isSelected) theme.primary else theme.separator.copy(alpha = 0.5f)),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(10.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Text(
-                                text = title,
-                                color = if (isSelected) theme.primary else theme.textPrimary,
-                                fontFamily = CairoFont,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 11.5.sp
-                            )
-                            Text(
-                                text = sub,
-                                color = theme.textSecondary,
-                                fontFamily = NotoSansFont,
-                                fontSize = 10.sp,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        HorizontalDivider(color = theme.separator.copy(alpha = 0.45f), thickness = 0.5.dp)
-
-        SettingToggleRow(
-            title = "حفظ الفيديو تلقائياً في ألبوم الصور",
-            subtitle = "تصدير نسخة فورية إلى مجلد Movies/QabasStudio عند اكتمال الرندر",
-            checked = autoSaveToGallery,
-            onCheckedChange = { UserPreferencesManager.setAutoSaveToGallery(context, it) }
-        )
-    }
-}
 
 /**
  * 4. قسم التخزين، توفير البيانات، والنسخ الاحتياطي (Supabase Exclusively)
@@ -614,7 +467,6 @@ fun StudioWatermarkPreferencesSection() {
 fun StorageAndBackupSection(
     cacheSizeBytes: Long?,
     onClearCache: () -> Unit,
-    isDeveloper: Boolean = false
 ) {
     val context = LocalContext.current
     val theme = QabasTheme.current
@@ -630,13 +482,7 @@ fun StorageAndBackupSection(
     var showBackupDialog by remember { mutableStateOf<String?>(null) }
     var importJsonInput by remember { mutableStateOf("") }
     var showImportDialog by remember { mutableStateOf(false) }
-    var showSupabaseConfigDialog by remember { mutableStateOf(false) }
 
-    if (showSupabaseConfigDialog && isDeveloper) {
-        com.qabas.app.ui.dialogs.SupabaseCloudConfigDialog(
-            onDismiss = { showSupabaseConfigDialog = false }
-        )
-    }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -695,7 +541,7 @@ fun StorageAndBackupSection(
                 }
 
                 Text(
-                    "تتيح مزامنة الإعدادات حفظ تفضيلات القراءة، المواقيت والعلامة المائية سحابياً عبر Supabase، مع الاعتماد على التخزين المحلي عند عدم الاتصال.",
+                    "تتيح مزامنة الإعدادات حفظ تفضيلات القراءة والمواقيت سحابياً عبر Supabase، مع الاعتماد على التخزين المحلي عند عدم الاتصال.",
                     color = theme.textSecondary,
                     fontFamily = NotoSansFont,
                     fontSize = 11.5.sp,
@@ -761,13 +607,6 @@ fun StorageAndBackupSection(
                     )
                 }
 
-                if (isDeveloper) {
-                    AppleSecondaryButton(
-                        text = "تهيئة وفحص اتصال Supabase",
-                        icon = Icons.Default.Settings,
-                        onClick = { showSupabaseConfigDialog = true }
-                    )
-                }
             }
         }
 
@@ -775,7 +614,7 @@ fun StorageAndBackupSection(
 
         SettingToggleRow(
             title = "وضع توفير بيانات الهاتف (Data Saver)",
-            subtitle = "إيقاف التحميل المسبق لمقاطع «الأثر» على البيانات الخلوية — تتم المزامنة التلقائية على Wi-Fi فقط",
+            subtitle = "إيقاف التحميل المسبق للوسائط على البيانات الخلوية — تتم المزامنة التلقائية على Wi-Fi فقط",
             checked = dataSaverMode,
             onCheckedChange = { UserPreferencesManager.setDataSaverMode(context, it) }
         )
