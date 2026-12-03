@@ -242,14 +242,6 @@ fun FontSelectionSection() {
     }
 }
 
-@Composable
-fun AiIdentitySection(onNavigateToTasteProfile: () -> Unit) {
-    AppleSecondaryButton(
-        text = Translator.tr("تخصيص محرك الذوق (Taste Engine)"),
-        icon = Icons.Default.Psychology,
-        onClick = onNavigateToTasteProfile
-    )
-}
 
 @Composable
 fun CommunityAndLinksSection() {
@@ -563,7 +555,6 @@ fun ProfileSettingsCard(
     isAdmin: Boolean,
     isGuest: Boolean,
     isRelative: Boolean,
-    onUpgrade: () -> Unit,
     onAvatarClick: () -> Unit,
     context: Context
 ) {
@@ -673,11 +664,6 @@ fun ProfileSettingsCard(
                     }
                 }
 
-                if (!isAdmin && !isGuest && !isRelative) {
-                    IconButton(onClick = onUpgrade, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Default.WorkspacePremium, contentDescription = "ترقية", tint = theme.warning, modifier = Modifier.size(24.dp))
-                    }
-                }
             }
         }
     }
