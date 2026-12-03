@@ -496,15 +496,12 @@ private fun HomeGoalChip(
 @Composable
 fun HomeContinueRow(
     state: HomeTodayState,
-    recentProjects: List<ProjectService.Project>,
-    onOpenProject: (ProjectService.Project) -> Unit,
     onOpenMishkatHub: () -> Unit = {},
     onOpenAzkar: () -> Unit = {},
     onOpenMushaf: (Int, Int, Int?) -> Unit = { _, _, _ -> onOpenMishkatHub() },
     modifier: Modifier = Modifier
 ) {
     val theme = QabasTheme.current
-    val lastProject = recentProjects.firstOrNull()
     val lastRead = state.lastRead
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
@@ -519,16 +516,6 @@ fun HomeContinueRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(horizontal = 2.dp)
         ) {
-            if (lastProject != null) {
-                item {
-                    HomeContinueChip(
-                        icon = Icons.Default.VideoLibrary,
-                        title = lastProject.title.ifBlank { "مشروع بلا عنوان" },
-                        subtitle = "آخر مشروع",
-                        onClick = { onOpenProject(lastProject) }
-                    )
-                }
-            }
             item {
                 if (lastRead != null) {
                     HomeContinueChip(
@@ -629,13 +616,10 @@ private fun HomeContinueChip(
 private data class HomeSearchResults(
     val quran: List<QuranVerseDetail> = emptyList(),
     val hadith: List<SahihHadithItem> = emptyList(),
-    val library: List<IslamicLibraryRepository.LibrarySearchResult> = emptyList(),
-    val reels: List<SupabaseServices.ReelRow> = emptyList(),
-    val creators: List<Pair<String, String>> = emptyList()
+    val library: List<IslamicLibraryRepository.LibrarySearchResult> = emptyList()
 ) {
     val isEmpty: Boolean
-        get() = quran.isEmpty() && hadith.isEmpty() && library.isEmpty() &&
-            reels.isEmpty() && creators.isEmpty()
+        get() = quran.isEmpty() && hadith.isEmpty() && library.isEmpty()
 }
 
 /**
@@ -647,9 +631,7 @@ private data class HomeSearchResults(
  * - مكتبة عبر IslamicLibraryRepository.searchBooks — بحث نصي كامل مطبَّع
  *   (لا مرشّح خام مكرر على 4 حقول فقط كان يفوّت المطابقات داخل المقاطع
  *   والمطابقات مع اختلاف التشكيل/الهمزة).
- * - ريلز من الذاكرة المحلية أولاً ثم جلب سحابي مع تعقيم ReelSafetyGuardrails.
- * - صنّاع من صانعي الريلز المطابقين للاستعلام.
- * الروابط العميقة 5 دوال اختيارية افتراضها فتح القسم المالك؛ الربط الحقيقي
+ * الروابط العميقة 3 دوال اختيارية افتراضها فتح القسم المالك؛ الربط الحقيقي
  * لصفحة محددة عمل في AppNavigation (خارج نطاق ملفات الرئيسية).
  */
 @Composable
@@ -657,8 +639,6 @@ fun HomeGlobalSearch(
     onOpenQuranVerse: (Int, Int) -> Unit = { _, _ -> },
     onOpenHadith: (String) -> Unit = {},
     onOpenLibraryBook: (String) -> Unit = {},
-    onOpenReel: (String) -> Unit = {},
-    onOpenCreator: (String, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val theme = QabasTheme.current
@@ -692,7 +672,7 @@ fun HomeGlobalSearch(
             value = query,
             onValueChange = { query = it },
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("ابحث في القرآن والحديث والمكتبة والريلز…", fontFamily = CairoFont) },
+            placeholder = { Text("ابحث في القرآن والحديث والمكتبة…", fontFamily = CairoFont) },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             trailingIcon = {
                 if (query.isNotBlank()) {
@@ -769,28 +749,6 @@ fun HomeGlobalSearch(
                     }
                 }
             }
-            if (results.reels.isNotEmpty()) {
-                HomeSearchGroup(title = "الريلز (${results.reels.size})") {
-                    results.reels.forEach { reel ->
-                        HomeSearchRow(
-                            title = reel.title.ifBlank { "مقطع" },
-                            subtitle = reel.userName,
-                            onClick = { onOpenReel(reel.id) }
-                        )
-                    }
-                }
-            }
-            if (results.creators.isNotEmpty()) {
-                HomeSearchGroup(title = "الصنّاع (${results.creators.size})") {
-                    results.creators.forEach { (creatorId, creatorName) ->
-                        HomeSearchRow(
-                            title = creatorName,
-                            subtitle = "صانع محتوى",
-                            onClick = { onOpenCreator(creatorId, creatorName) }
-                        )
-                    }
-                }
-            }
         }
     }
 }
@@ -816,56 +774,13 @@ private suspend fun searchHomeContent(context: Context, query: String): HomeSear
             .take(4)
     }.getOrNull().orEmpty()
 
-    // ريلز: الذاكرة المحلية أولاً، ثم جلب سحابي عند الحاجة.
-    // review-r13: كان الجلب السحابي يقتصر على أول 20 مقطعاً، فالبحث عن
-    // مقطع أقدم لا يجد شيئاً أبداً رغم وجوده. الآن 100 مقطع للبحث فقط
-    // (خلاصة الريلز نفسها لم تتغير).
-    val localReels = runCatching { ReelPreferencesManager.getCachedReels(context) }.getOrNull().orEmpty()
-    val localMatches = localReels.filter { reelMatches(it, query) }
-    val cloudMatches = if (localMatches.size < 4) {
-        val cloud = runCatching {
-            SupabaseServices.Profiles.getActiveReels(limit = 100, offset = 0).orEmpty()
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull().orEmpty()
-            .mapNotNull { ReelSafetyGuardrails.validateAndSanitizeReel(it) }
-        cloud.filter { reelMatches(it, query) }
-            .filter { cloudReel -> localMatches.none { it.id == cloudReel.id } }
-    } else {
-        emptyList()
-    }
-    val reelResults = (localMatches + cloudMatches).take(4)
-    val creatorResults = (localMatches + cloudMatches)
-        // ق151: مطابقة مطبَّعة كالريلز أدناه — كان contains خاماً فيفوت
-        // اسم صانع بهمزة/تشكيل (الصنف نفسه في بحث السور ق138 والمدن ق143).
-        .filter { HadithSearchNormalizer.matches(it.userName ?: "", query) }
-        .distinctBy { it.userId.ifBlank { it.userName } }
-        .map { it.userId to it.userName }
-        .take(4)
-
     return HomeSearchResults(
         quran = quranResults,
         hadith = hadithResults,
         library = libraryResults,
-        reels = reelResults,
-        creators = creatorResults
     )
 }
 
-/**
- * مطابقة ريل للاستعلام — مطبَّعة عبر HadithSearchNormalizer.matches
- * (إزالة التشكيل وتوحيد الألف والهمزة والتطويل + AND على الكلمات)،
- * كباقي مجموعات البحث العام.
- *
- * ق151: كان contains خاماً على الحقول الأربعة، فيفوت «القران» مقاطع
- * «القرآن» و«أعمال» مقاطع «الأعمال» — بينما مجموعات القرآن والحديث
- * والمكتبة في البحث نفسه مطبَّعة؛ فمجموعة الريلز وحدها كانت تكذّب
- * «لا توجد نتائج» على استعلام صحيح. (الصنف نفسه الذي قُتل في بحث
- * السور ق138 وبحث المدن ق143 وبحث المكتبة.)
- */
-private fun reelMatches(reel: SupabaseServices.ReelRow, query: String): Boolean =
-    HadithSearchNormalizer.matches(reel.title, query) ||
-        HadithSearchNormalizer.matches(reel.description ?: "", query) ||
-        HadithSearchNormalizer.matches(reel.userName ?: "", query) ||
-        reel.tags.any { HadithSearchNormalizer.matches(it, query) }
 
 @Composable
 private fun HomeSearchGroup(
