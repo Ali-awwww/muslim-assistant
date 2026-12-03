@@ -32,6 +32,7 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import io.ktor.client.call.body
+import androidx.compose.runtime.Immutable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -172,21 +173,7 @@ object SupabaseServices {
             }.decodeList<MishkatDailyRow>()
         }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "getAllActiveMishkatDaily failed: ${it.message}") }.getOrDefault(emptyList())
 
-        /**
-         * مهام فيديو الاستوديو للمستخدم الحالي (جدول studio_jobs، الدفعة 4).
-         * (ق41) null عند فشل التحميل لا قائمة فارغة: الفشل كان يُعرض
-         * «لا مهام بعد» في المكتبة — كأن الطابور فارغ فعلاً.
-         */
-        suspend fun getStudioJobs(): List<StudioJobRow>? = runCatching {
-            val client = client ?: return null
-            val userId = Auth.getCurrentUserId() ?: return null
-            client.postgrest.from("studio_jobs").select {
-                filter { eq("user_id", userId) }
-                order("created_at", Order.DESCENDING)
-                limit(50)
-            }.decodeList<StudioJobRow>()
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "getStudioJobs failed: ${it.message}") }.getOrNull()
-
+        
         /** تسجيل مهمة فيديو منتهية (التنفيذ متزامن في الأداة؛ الطابور يسجّل النتيجة فقط). */
         suspend fun insertStudioJob(job: StudioJobRow): Boolean = runCatching {
             val client = client ?: return false
@@ -199,20 +186,7 @@ object SupabaseServices {
             true
         }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "insertStudioJob failed: ${it.message}") }.getOrDefault(false)
 
-        /**
-         * سجل توليدات الاستوديو للمستخدم الحالي (جدول ai_generations، الدفعة 4).
-         * (ق41) null عند فشل التحميل — كـ getStudioJobs.
-         */
-        suspend fun getAiGenerations(): List<AiGenerationRow>? = runCatching {
-            val client = client ?: return null
-            val userId = Auth.getCurrentUserId() ?: return null
-            client.postgrest.from("ai_generations").select {
-                filter { eq("user_id", userId) }
-                order("created_at", Order.DESCENDING)
-                limit(100)
-            }.decodeList<AiGenerationRow>()
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "getAiGenerations failed: ${it.message}") }.getOrNull()
-
+        
         /**
          * تسجيل توليد واحد. التكلفة الفعلية تُسجَّل 0 حتى تُقاس من المزود
          * (خارج نطاق الدفعة 4 — انظر ApiUsageTracker).
@@ -239,10 +213,6 @@ object SupabaseServices {
                 .decodeSingleOrNull<ActiveUpdate>()
         }
 
-        suspend fun getLatestActiveUpdate(): ActiveUpdate? =
-            runCatching { getLatestActiveUpdateOrThrow() }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
-                .onFailure { Log.e(TAG, "getLatestActiveUpdate failed: ${it.message}") }
-                .getOrNull()
 
         @Serializable
         data class OnDemandDeltaJob(
@@ -284,54 +254,12 @@ object SupabaseServices {
         @Serializable
         data class GitHubTokenAdminResponse(val configured: Boolean = false)
 
-        /** Reads only whether the server has a token; the credential itself is never returned. */
-        suspend fun getGitHubTokenConfigured(): Boolean {
-            val client = client ?: throw IllegalStateException("Supabase is not configured")
-            val response = client.functions.invoke(
-                function = "qabas-xdelta-token-admin",
-                body = buildJsonObject { put("action", "status") }
-            )
-            return response.body<GitHubTokenAdminResponse>().configured
-        }
-
-        /** Sends the token once to the owner-only server function; it is not persisted on-device. */
-        suspend fun saveGitHubToken(token: String): Boolean {
-            require(token.isNotBlank()) { "GitHub token is required" }
-            val client = client ?: throw IllegalStateException("Supabase is not configured")
-            val response = client.functions.invoke(
-                function = "qabas-xdelta-token-admin",
-                body = buildJsonObject {
-                    put("action", "save")
-                    put("token", token)
-                }
-            )
-            return response.body<GitHubTokenAdminResponse>().configured
-        }
-
+        
+        
         @Serializable
         data class AdminDeltaDispatchResponse(val accepted: Boolean = false)
 
-        suspend fun dispatchAdminXdelta(targetTag: String, previousTag: String): Boolean {
-            val client = client ?: throw IllegalStateException("Supabase is not configured")
-            val response = client.functions.invoke(
-                function = "qabas-xdelta-admin-dispatch",
-                body = buildJsonObject {
-                    put("target_tag", targetTag)
-                    put("previous_tag", previousTag)
-                }
-            )
-            return response.body<AdminDeltaDispatchResponse>().accepted
-        }
 
-        suspend fun getAppUpdateAuditOrThrow(): List<AppUpdateAudit> {
-            val client = client ?: throw IllegalStateException("Supabase is not configured")
-            return client.postgrest.from("app_update_audit")
-                .select {
-                    order("created_at", Order.DESCENDING)
-                    limit(20)
-                }
-                .decodeList<AppUpdateAudit>()
-        }
 
         suspend fun getAppUpdateHistoryOrThrow(): List<ActiveUpdate> {
             val client = client ?: throw IllegalStateException("Supabase is not configured")
@@ -340,54 +268,7 @@ object SupabaseServices {
                 .decodeList<ActiveUpdate>()
         }
 
-        suspend fun publishAppUpdate(
-            versionName: String,
-            versionCode: Int,
-            downloadUrl: String,
-            releaseNotes: String,
-            fileSizeBytes: Long,
-            sha256Hash: String?,
-            isMandatory: Boolean,
-            githubReleaseUrl: String,
-            releaseTag: String,
-            assetName: String,
-            deltaUrl: String? = null,
-            deltaSizeBytes: Long = 0L,
-            deltaSha256Hash: String? = null,
-            baseVersionCode: Int? = null,
-            baseSha256Hash: String? = null
-        ): ActiveUpdate {
-            val client = client ?: throw IllegalStateException("Supabase is not configured")
-            val params = buildJsonObject {
-                put("p_version_name", versionName)
-                put("p_version_code", versionCode)
-                put("p_download_url", downloadUrl)
-                put("p_release_notes", releaseNotes)
-                put("p_file_size_bytes", fileSizeBytes)
-                put("p_sha256_hash", sha256Hash ?: "")
-                put("p_is_mandatory", isMandatory)
-                put("p_github_release_url", githubReleaseUrl)
-                put("p_release_tag", releaseTag)
-                put("p_asset_name", assetName)
-                put("p_delta_url", deltaUrl ?: "")
-                put("p_delta_size_bytes", deltaSizeBytes)
-                put("p_delta_sha256_hash", deltaSha256Hash ?: "")
-                put("p_base_version_code", baseVersionCode ?: 0)
-                put("p_base_sha256_hash", baseSha256Hash ?: "")
-            }
-            return client.postgrest.rpc("publish_qabas_app_update", params)
-                .decodeAs<ActiveUpdate>()
-        }
 
-        suspend fun setAppUpdateActive(updateId: String?, isActive: Boolean): Boolean {
-            val client = client ?: throw IllegalStateException("Supabase is not configured")
-            val params = buildJsonObject {
-                put("p_update_id", updateId ?: "")
-                put("p_is_active", isActive)
-            }
-            return client.postgrest.rpc("set_qabas_app_update_active", params)
-                .decodeAs<Boolean>()
-        }
 
         /**
          * Checks if the email or custom_id is already taken in the cloud database.
@@ -431,6 +312,7 @@ object SupabaseServices {
                 Log.w(TAG, "ensureUser: session email does not match requested profile")
                 return null
             }
+
 
             suspend fun readCanonical(): UserRow? =
                 client.postgrest.from("users").select {
@@ -504,33 +386,6 @@ object SupabaseServices {
             }
         }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "ensureUser failed: ${it.message}") }.getOrNull()
 
-        suspend fun getUserByEmail(email: String, authUserId: String? = null): UserRow? = runCatching {
-            val client = client ?: return null
-            val cleanEmail = email.trim().lowercase(java.util.Locale.ROOT)
-            if (cleanEmail.isBlank()) return null
-
-            // Authenticated profile reads are strictly UID-scoped.
-            if (!authUserId.isNullOrBlank()) {
-                val currentUid = SupabaseServices.Auth.getCurrentUserId()
-                if (currentUid != authUserId) return null
-                val byId = client.postgrest.from("users").select {
-                    filter { eq("id", authUserId) }
-                    limit(1)
-                }.decodeSingleOrNull<UserRow>()
-                return@runCatching byId?.takeIf {
-                    it.id == authUserId &&
-                        (it.email.isNullOrBlank() || it.email.equals(cleanEmail, ignoreCase = true))
-                }
-            }
-
-            val matches = client.postgrest.from("users").select {
-                filter { ilike("email", cleanEmail) }
-                order("is_eligible", Order.DESCENDING)
-                order("created_at", Order.ASCENDING)
-                limit(2)
-            }.decodeList<UserRow>()
-            if (matches.size == 1) matches.first() else null
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "getUserByEmail failed: ${it.message}") }.getOrNull()
 
         suspend fun getUserByCustomId(customId: String): UserRow? = runCatching {
             val client = client ?: return null
@@ -544,44 +399,6 @@ object SupabaseServices {
             }.decodeSingleOrNull<UserRow>()
         }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "getUserByCustomId failed: ${it.message}") }.getOrNull()
 
-        suspend fun getUserByAccountNumber(accountNumber: String): UserRow? = runCatching {
-            val client = client ?: return null
-            val cleanAcc = accountNumber.trim()
-            if (cleanAcc.isBlank()) return null
-            val formatted = if (cleanAcc.startsWith("#")) cleanAcc else "#$cleanAcc"
-            val altFormatted = formatted.removePrefix("#")
-            
-            val direct = client.postgrest.from("users").select {
-                filter {
-                    or {
-                        eq("account_number", formatted)
-                        eq("account_number", altFormatted)
-                        ilike("account_number", "%$altFormatted")
-                    }
-                }
-                limit(1)
-            }.decodeSingleOrNull<UserRow>()
-            if (direct != null) return direct
-
-            val digitsOnly = cleanAcc.filter { it.isDigit() }
-            if (digitsOnly.isNotEmpty()) {
-                val seq = digitsOnly.toIntOrNull()
-                if (seq != null) {
-                    val fullQbs = String.format(java.util.Locale.ROOT, "#QBS-%04d", seq)
-                    val qbsNoHash = fullQbs.removePrefix("#")
-                    return client.postgrest.from("users").select {
-                        filter {
-                            or {
-                                eq("account_number", fullQbs)
-                                eq("account_number", qbsNoHash)
-                            }
-                        }
-                        limit(1)
-                    }.decodeSingleOrNull<UserRow>()
-                }
-            }
-            null
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "getUserByAccountNumber failed: ${it.message}") }.getOrNull()
 
 
         /**
@@ -651,44 +468,6 @@ object SupabaseServices {
             }
         }
 
-        suspend fun saveUser(
-            id: String,
-            name: String,
-            email: String,
-            type: String = "مجاني",
-            customId: String? = null,
-            accountNumber: String? = null
-        ): Boolean = runCatching {
-            val client = client ?: return false
-            val authUid = SupabaseServices.Auth.getCurrentUserId() ?: return false
-            if (id != authUid) {
-                Log.w(TAG, "saveUser: rejected write for a non-authenticated user")
-                return false
-            }
-
-            val authEmail = SupabaseServices.Auth.getCurrentUserEmail()
-                ?.trim()?.lowercase(java.util.Locale.ROOT)
-                ?: return false
-            if (!authEmail.equals(email.trim(), ignoreCase = true)) return false
-
-            // This compatibility method can update profile fields only.
-            // UID, role, status and account number are server-owned.
-            val targetCustomId = customId?.let { UserIdentifierManager.normalize(it) }?.takeIf { it.isNotBlank() }
-            if (name.isBlank() && targetCustomId.isNullOrBlank()) return true
-
-            val saved = client.postgrest.from("users").update({
-                if (name.isNotBlank()) set("name", name.trim())
-                if (!targetCustomId.isNullOrBlank()) set("custom_id", targetCustomId)
-            }) {
-                filter { eq("id", authUid) }
-                select()
-            }.decodeSingleOrNull<UserRow>()
-
-            saved?.id == authUid &&
-                !saved.customId.isNullOrBlank() &&
-                (targetCustomId.isNullOrBlank() ||
-                    UserIdentifierManager.normalize(saved.customId) == targetCustomId)
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "saveUser failed: ${it.message}", it) }.getOrDefault(false)
 
         /** حجز/نبضة ذرّية من الخادم؛ تميّز صراحةً بين التعارض والملف المفقود وتعذر التحقق. */
         suspend fun claimActiveSession(
@@ -735,23 +514,7 @@ object SupabaseServices {
             client.postgrest.from("users").select().decodeList<UserRow>()
         }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "getAllUsers failed: ${it.message}") }.getOrDefault(emptyList())
 
-        /**
-         * أوقات إنشاء الحسابات منذ لحظة معينة — لعدّ التسجيلات في التنبيهات
-         * دون سحب جدول users كاملاً (ق55: getAllUsers بلا حد كان يُنزَّل
-         * كله لعدّ تسجيلات 24 ساعة). null عند تعذّر القياس (لا صفر مختلق).
-         * سقف 5000 صف: فوقه يبقى العدّ حداً أدنى صادقاً لفحص الموجة.
-         */
-        suspend fun getUserCreatedAtsSince(sinceIso: String): List<String>? = runCatching {
-            val client = client ?: return null
-            client.postgrest.from("users").select(
-                columns = io.github.jan.supabase.postgrest.query.Columns.list("created_at")
-            ) {
-                filter { gte("created_at", sinceIso) }
-                order("created_at", Order.ASCENDING)
-                limit(5000)
-            }.decodeList<UserRow>().mapNotNull { it.createdAt }
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "getUserCreatedAtsSince failed: ${it.message}") }.getOrNull()
-
+        
         /** Role changes must pass the server-authorized RPC; never fall back to direct profile writes. */
         suspend fun updateUserRole(userId: String, newType: String): Boolean = runCatching {
             val client = client ?: return false
@@ -763,15 +526,6 @@ object SupabaseServices {
             true
         }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "updateUserRole RPC failed: ${it.message}") }.getOrDefault(false)
 
-        suspend fun updateUserSuspension(userId: String, isSuspended: Boolean): Boolean = runCatching {
-            val client = client ?: return false
-            val params = buildJsonObject {
-                put("p_target_user_id", userId)
-                put("p_is_suspended", isSuspended)
-            }
-            client.postgrest.rpc("set_user_suspension", params)
-            true
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "set_user_suspension RPC failed: ${it.message}") }.getOrDefault(false)
 
         suspend fun saveProject(
             title: String,
@@ -863,49 +617,10 @@ object SupabaseServices {
             true
         }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "deleteProject failed: ${it.message}") }.getOrDefault(false)
 
-        suspend fun getHadithPresets(): List<HadithRow> = runCatching {
-            val client = client ?: return emptyList()
-            client.postgrest.from("hadith_presets").select {
-                filter {
-                    eq("is_active", true)
-                }
-            }.decodeList<HadithRow>()
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "getHadithPresets failed: ${it.message}") }.getOrDefault(emptyList())
 
-        suspend fun getAudioTracks(): List<AudioTrackRow> = runCatching {
-            val client = client ?: return emptyList()
-            client.postgrest.from("audio_tracks").select {
-                filter {
-                    eq("is_active", true)
-                }
-            }.decodeList<AudioTrackRow>()
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "getAudioTracks failed: ${it.message}") }.getOrDefault(emptyList())
 
-        suspend fun addAudioTrack(track: AudioTrackRow): Boolean = runCatching {
-            val client = client ?: return false
-            client.postgrest.from("audio_tracks").upsert(track)
-            true
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "addAudioTrack failed: ${it.message}") }.getOrDefault(false)
 
-        suspend fun deleteAudioTrack(trackId: String): Boolean = runCatching {
-            val client = client ?: return false
-            client.postgrest.from("audio_tracks").delete {
-                filter {
-                    eq("id", trackId)
-                }
-            }
-            true
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "deleteAudioTrack failed: ${it.message}") }.getOrDefault(false)
 
-        suspend fun updateAudioTrackLikes(trackId: String, newLikesCount: Int): Boolean = runCatching {
-            val client = client ?: return false
-            client.postgrest.from("audio_tracks").update(mapOf("likes_count" to newLikesCount)) {
-                filter {
-                    eq("id", trackId)
-                }
-            }
-            true
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "updateAudioTrackLikes failed: ${it.message}") }.getOrDefault(false)
 
         suspend fun getScholarLectures(scholarId: String): List<ScholarLectureRow> = runCatching {
             val client = client ?: return emptyList()
@@ -1015,7 +730,29 @@ object SupabaseServices {
             val name: String? = null
         )
 
-        /** بداية أسبوع ISO الحالي (الاثنين 00:00 UTC) وبداية الأسبوع الذي قبله. */
+        
+        
+        
+        
+        
+
+
+        
+        
+        
+        
+        /**
+         * يسجّل منح نقاط كصف تدقيق في `points_ledger` ثم يحدّث إجمالي
+         * `user_points` (النقاط الكلية + نقاط الأسبوع الحالي من السجل).
+         * ق26: الإجمالي الكلي صار مجموع السجل نفسه لا قراءة-ثم-كتابة
+         * (اقرأ الإجمالي ثم أضف): منحان متزامنان كانا يقرآن الإجمالي
+         * نفسه فيكتبان القيمة نفسها فيفقد أحدهما من الإجمالي إلى الأبد
+         * رغم وجود صفيه في السجل؛ والمجموع من السجل يشفي نفسه عند كل
+         * منح لاحق. أفضل جهد: يفشل بصمت (false) عند غياب الجدولين أو
+         * الجلسة، فتبقى النقاط محلية فقط في SharedPreferences حتى
+         * يُطبَّق الترحيل.
+         */
+/** بداية أسبوع ISO الحالي (الاثنين 00:00 UTC) وبداية الأسبوع الذي قبله. */
         private fun isoWeekBoundsUtc(weeksAgo: Int): Pair<String, String> {
             val monday = java.time.LocalDate.now(java.time.ZoneOffset.UTC)
                 .with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
@@ -1027,22 +764,7 @@ object SupabaseServices {
             return start to end
         }
 
-        /** بداية الشهر الميلادي الحالي (00:00 UTC). */
-        private fun monthStartUtc(): String {
-            val first = java.time.LocalDate.now(java.time.ZoneOffset.UTC).withDayOfMonth(1)
-            return first.atStartOfDay(java.time.ZoneOffset.UTC)
-                .format(java.time.format.DateTimeFormatter.ISO_INSTANT)
-        }
-
-        /** نهاية الشهر الميلادي الحالي (أول الشهر التالي 00:00 UTC). */
-        private fun monthEndUtc(): String {
-            val first = java.time.LocalDate.now(java.time.ZoneOffset.UTC)
-                .plusMonths(1).withDayOfMonth(1)
-            return first.atStartOfDay(java.time.ZoneOffset.UTC)
-                .format(java.time.format.DateTimeFormatter.ISO_INSTANT)
-        }
-
-        /** مجموع نقاط كل مستخدم من سجل التدقيق داخل نافذة [start, end). */
+/** مجموع نقاط كل مستخدم من سجل التدقيق داخل نافذة [start, end). */
         private suspend fun ledgerSumsInWindow(
             client: io.github.jan.supabase.SupabaseClient,
             start: String,
@@ -1062,197 +784,6 @@ object SupabaseServices {
                 .filterValues { it != 0L }
         }
 
-        /** أسماء عرض لمجموعة مستخدمين (لأصحاب مشاريع التغذية) — فراغ عند غياب الجدول أو الشبكة. أسماء العرض للمستخدمين من جدول `users`؛ الغائب يبقى بلا اسم. */
-        suspend fun getUserDisplayNames(userIds: List<String>): Map<String, String> = runCatching {
-            val client = client ?: return emptyMap()
-            resolveUserNames(client, userIds)
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "getUserDisplayNames failed: ${it.message}") }
-            .getOrDefault(emptyMap())
-
-        private suspend fun resolveUserNames(
-            client: io.github.jan.supabase.SupabaseClient,
-            userIds: List<String>
-        ): Map<String, String> {
-            if (userIds.isEmpty()) return emptyMap()
-            val rows = client.postgrest.from("users").select(
-                columns = io.github.jan.supabase.postgrest.query.Columns.list("id, name")
-            ) {
-                filter { isIn("id", userIds) }
-                limit(userIds.size.toLong())
-            }.decodeList<UserNameRow>()
-            return rows.mapNotNull { row ->
-                row.name?.takeIf { it.isNotBlank() }?.let { row.id to it }
-            }.toMap()
-        }
-
-        private fun toLeaderboardRows(
-            sums: Map<String, Long>,
-            names: Map<String, String>,
-            previousRanks: Map<String, Int>,
-            limit: Long
-        ): List<LeaderboardRow> {
-            return sums.entries.sortedByDescending { it.value }.take(limit.toInt())
-                .mapIndexed { index, (userId, points) ->
-                    LeaderboardRow(
-                        userId = userId,
-                        name = names[userId] ?: "مستخدم خادم المسلم",
-                        points = points,
-                        isEligible = true,
-                        avatarUrl = null,
-                        previousRank = previousRanks[userId]
-                    )
-                }
-        }
-
-        /**
-         * لوحة شرف نقاط المجتمع لنافذة زمنية حقيقية: الأسبوع الحالي من سجل
-         * التدقيق، الأسبوع الماضي كذلك، الشهر الحالي من السجل، وكل الأوقات
-         * من `user_points.points`. أسهم الحركة (previousRank) تُحسب فقط من
-         * ترتيب الأسبوع السابق الحقيقي؛ فإن لم توجد بيانات أسبوع سابق
-         * فالقيمة null ولا يظهر أي سهم. قائمة فارغة عند غياب الجداول.
-         */
-        suspend fun getCommunityPointsLeaderboard(
-            window: PointsWindow = PointsWindow.WEEK,
-            limit: Long = 50L
-        ): List<LeaderboardRow> = runCatching {
-            val client = client ?: return emptyList()
-            when (window) {
-                PointsWindow.ALL_TIME -> {
-                    val rows = client.postgrest.from("user_points").select {
-                        order("points", Order.DESCENDING)
-                        limit(limit)
-                    }.decodeList<UserPointsRow>()
-                    val names = resolveUserNames(client, rows.map { it.userId })
-                    rows.map { row ->
-                        LeaderboardRow(
-                            userId = row.userId,
-                            name = names[row.userId] ?: "مستخدم خادم المسلم",
-                            points = row.points,
-                            isEligible = true,
-                            avatarUrl = null,
-                            previousRank = null
-                        )
-                    }
-                }
-                PointsWindow.WEEK, PointsWindow.LAST_WEEK -> {
-                    val weeksAgo = if (window == PointsWindow.WEEK) 0 else 1
-                    val (start, end) = isoWeekBoundsUtc(weeksAgo)
-                    val sums = ledgerSumsInWindow(client, start, end)
-                    // ترتيب الأسبوع الذي قبله، لأسهم الحركة فقط؛ غيابه = لا أسهم.
-                    val (prevStart, prevEnd) = isoWeekBoundsUtc(weeksAgo + 1)
-                    val prevSums = ledgerSumsInWindow(client, prevStart, prevEnd)
-                    val prevRanks = prevSums.entries.sortedByDescending { it.value }
-                        .mapIndexed { index, (userId, _) -> userId to (index + 1) }.toMap()
-                    val names = resolveUserNames(client, sums.keys.toList())
-                    toLeaderboardRows(sums, names, prevRanks, limit)
-                }
-                PointsWindow.MONTH -> {
-                    val start = monthStartUtc()
-                    val end = monthEndUtc()
-                    val sums = ledgerSumsInWindow(client, start, end)
-                    val names = resolveUserNames(client, sums.keys.toList())
-                    toLeaderboardRows(sums, names, emptyMap(), limit)
-                }
-            }
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "getCommunityPointsLeaderboard failed: ${it.message}") }
-            .getOrDefault(emptyList())
-
-        /**
-         * ترتيب مستخدم واحد في نافذة لوحة الشرف — لمن لا يظهر في
-         * الخمسين الأوائل: 1 + عدد من يتقدمه في النقاط (المتعادل لا
-         * يتقدمه فيُشاركه الترتيب). null بلا نقاط في النافذة أو عند
-         * غياب السحابة. ق99: كان ترتيب المستخدم لا يظهر إطلاقاً إلا
-         * إن كان ضمن الخمسين المعروضين.
-         */
-        suspend fun getMyLeaderboardRank(
-            window: PointsWindow = PointsWindow.WEEK,
-            userId: String
-        ): Int? = runCatching {
-            val client = client ?: return null
-            if (userId.isBlank()) return null
-            when (window) {
-                PointsWindow.WEEK, PointsWindow.LAST_WEEK -> {
-                    val weeksAgo = if (window == PointsWindow.WEEK) 0 else 1
-                    val (start, end) = isoWeekBoundsUtc(weeksAgo)
-                    val sums = ledgerSumsInWindow(client, start, end)
-                    val mine = sums[userId] ?: return null
-                    1 + sums.values.count { it > mine }
-                }
-                PointsWindow.MONTH -> {
-                    val sums = ledgerSumsInWindow(client, monthStartUtc(), monthEndUtc())
-                    val mine = sums[userId] ?: return null
-                    1 + sums.values.count { it > mine }
-                }
-                PointsWindow.ALL_TIME -> {
-                    val mine = client.postgrest.from("user_points").select {
-                        filter { eq("user_id", userId) }
-                        limit(1)
-                    }.decodeSingleOrNull<UserPointsRow>()?.points ?: return null
-                    if (mine <= 0L) return null
-                    val above = client.postgrest.from("user_points").select(
-                        columns = io.github.jan.supabase.postgrest.query.Columns.list("user_id")
-                    ) {
-                        filter { gt("points", mine) }
-                        limit(10_000)
-                    }.decodeList<UserPointsRow>()
-                    above.size + 1
-                }
-            }
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "getMyLeaderboardRank failed: ${it.message}") }
-            .getOrNull()
-
-        /**
-         * سجل نقاط المستخدم نفسه من سجل التدقيق: كل منح بسببه وتاريخه،
-         * الأحدث أولاً. ق61: كان السجل يُكتب عند كل منح لكن لا شاشة
-         * تعرضه للمستخدم إطلاقاً — لا يعرف لماذا كسب نقاطه ولا متى.
-         */
-        suspend fun getMyPointsLedger(
-            userId: String,
-            limit: Long = 30L
-        ): List<PointsLedgerRow> = runCatching {
-            val client = client ?: return emptyList()
-            if (userId.isBlank()) return emptyList()
-            client.postgrest.from("points_ledger").select(
-                columns = io.github.jan.supabase.postgrest.query.Columns.list("id, user_id, points_delta, reason, created_at")
-            ) {
-                filter { eq("user_id", userId) }
-                order("created_at", Order.DESCENDING)
-                limit(limit)
-            }.decodeList<PointsLedgerRow>()
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "getMyPointsLedger failed: ${it.message}") }
-            .getOrDefault(emptyList())
-
-        /**
-         * إجماليات نقاط المستخدم نفسه: هذا الأسبوع وهذا الشهر من سجل
-         * التدقيق (النوافذ نفسها التي تحسب بها لوحة الشرف)، وكل
-         * الأوقات من `user_points.points`. ق61: `weekly_points` كان
-         * يُحسب ويُخزَّن عند كل منح لكن لا شاشة تعرضه.
-         */
-        suspend fun getMyPointsTotals(userId: String): MyPointsTotals = runCatching {
-            val client = client ?: return MyPointsTotals()
-            if (userId.isBlank()) return MyPointsTotals()
-            val (weekStart, weekEnd) = isoWeekBoundsUtc(0)
-            val week = ledgerSumsInWindow(client, weekStart, weekEnd)[userId] ?: 0L
-            val month = ledgerSumsInWindow(client, monthStartUtc(), monthEndUtc())[userId] ?: 0L
-            val row = client.postgrest.from("user_points").select {
-                filter { eq("user_id", userId) }
-                limit(1)
-            }.decodeSingleOrNull<UserPointsRow>()
-            MyPointsTotals(week = week, month = month, allTime = row?.points ?: 0L)
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "getMyPointsTotals failed: ${it.message}") }
-            .getOrDefault(MyPointsTotals())
-
-        /**
-         * يسجّل منح نقاط كصف تدقيق في `points_ledger` ثم يحدّث إجمالي
-         * `user_points` (النقاط الكلية + نقاط الأسبوع الحالي من السجل).
-         * ق26: الإجمالي الكلي صار مجموع السجل نفسه لا قراءة-ثم-كتابة
-         * (اقرأ الإجمالي ثم أضف): منحان متزامنان كانا يقرآن الإجمالي
-         * نفسه فيكتبان القيمة نفسها فيفقد أحدهما من الإجمالي إلى الأبد
-         * رغم وجود صفيه في السجل؛ والمجموع من السجل يشفي نفسه عند كل
-         * منح لاحق. أفضل جهد: يفشل بصمت (false) عند غياب الجدولين أو
-         * الجلسة، فتبقى النقاط محلية فقط في SharedPreferences حتى
-         * يُطبَّق الترحيل.
-         */
         suspend fun recordPointsAward(
             userId: String,
             pointsDelta: Int,
@@ -1292,115 +823,18 @@ object SupabaseServices {
         }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "recordPointsAward failed: ${it.message}") }
             .getOrDefault(false)
 
-        suspend fun findEmailByCustomId(customId: String): String? = runCatching {
-            val client = client ?: return null
-            val user = client.postgrest.from("users").select {
-                filter {
-                    eq("custom_id", customId)
-                }
-                limit(1)
-            }.decodeSingleOrNull<UserRow>()
-            user?.email
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "findEmailByCustomId failed: ${it.message}") }.getOrNull()
 
-        suspend fun findEmailByAccountNumber(accountNumber: String): String? = runCatching {
-            getUserByAccountNumber(accountNumber)?.email
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "findEmailByAccountNumber failed: ${it.message}") }.getOrNull()
 
         // ── Promo Codes Operations ──
-        suspend fun getValidPromoCodes(): List<PromoCodeRow> = runCatching {
-            val client = client ?: return emptyList()
-            client.postgrest.from("promo_codes").select {
-                filter {
-                    eq("is_active", true)
-                }
-            }.decodeList<PromoCodeRow>()
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "getValidPromoCodes failed: ${it.message}") }.getOrDefault(emptyList())
 
-        suspend fun savePromoCode(code: String, type: String, value: Long): Boolean = runCatching {
-            val client = client ?: return false
-            val row = PromoCodeRow(
-                code = code,
-                type = type,
-                value = value,
-                isActive = true
-            )
-            client.postgrest.from("promo_codes").upsert(row)
-            true
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "savePromoCode failed: ${it.message}") }.getOrDefault(false)
 
-        suspend fun reservePromoCode(
-            code: String,
-            idempotencyKey: String? = UUID.randomUUID().toString()
-        ): Result<PromoReservationResponse> = runCatching {
-            val client = client ?: return Result.failure(IllegalStateException("Supabase not available"))
-            val params = buildJsonObject {
-                put("p_code", code.trim().uppercase(java.util.Locale.US))
-                if (idempotencyKey != null) {
-                    put("p_idempotency_key", idempotencyKey)
-                }
-            }
-            client.postgrest.rpc(
-                function = "reserve_promo_code",
-                parameters = params
-            ).decodeAs<PromoReservationResponse>()
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "reservePromoCode RPC failed: ${it.message}") }
 
-        suspend fun releasePromoCode(reservationToken: String): Result<Boolean> = runCatching {
-            val client = client ?: return Result.failure(IllegalStateException("Supabase not available"))
-            val params = buildJsonObject {
-                put("p_token", reservationToken)
-            }
-            val res = client.postgrest.rpc(
-                function = "release_promo_code",
-                parameters = params
-            ).decodeAs<PromoReleaseResponse>()
-            res.success
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "releasePromoCode RPC failed: ${it.message}") }
 
         // ── Transactions & Guards Operations ──
-        suspend fun recordTransaction(
-            id: String = UUID.randomUUID().toString(),
-            userId: String,
-            productId: String,
-            purchaseToken: String,
-            priceAmount: Double = 0.0,
-            currency: String = "USD"
-        ): Boolean = runCatching {
-            val client = client ?: return false
-            val payload = mapOf(
-                "id" to id,
-                "user_id" to userId,
-                "product_id" to productId,
-                "purchase_token" to purchaseToken,
-                "price_amount" to priceAmount.toString(),
-                "currency" to currency
-            )
-            client.postgrest.from("transactions").insert(payload)
-            true
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "recordTransaction failed: ${it.message}") }.getOrDefault(false)
 
-        suspend fun recordContentGuardCheck(
-            id: String = "guard_${System.currentTimeMillis()}",
-            userId: String,
-            snippet: String,
-            verdict: String,
-            score: Int,
-            reason: String
-        ): Boolean = runCatching {
-            val client = client ?: return false
-            val payload = mapOf(
-                "id" to id,
-                "user_id" to userId,
-                "snippet" to snippet,
-                "verdict" to verdict,
-                "score" to score.toString(),
-                "reason" to reason
-            )
-            client.postgrest.from("content_guard_logs").insert(payload)
-            true
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "recordContentGuardCheck failed: ${it.message}") }.getOrDefault(false)
 
+
+        // ── Bug Reports Operations ──
         private suspend fun withSignedBugReportImage(row: BugReportRow): BugReportRow {
             val path = Storage.normalizeObjectPath("bug_reports", row.imageUrl) ?: return row
             val signedUrl = Storage.createSignedUrl(
@@ -1410,7 +844,6 @@ object SupabaseServices {
             return if (signedUrl.isNullOrBlank()) row else row.copy(imageUrl = signedUrl)
         }
 
-        // ── Bug Reports Operations ──
         suspend fun getAllBugReports(): List<BugReportRow> = runCatching {
             val client = client ?: return emptyList()
             val rows = client.postgrest.from("dev_bug_reports").select {
@@ -1420,38 +853,7 @@ object SupabaseServices {
         }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "getAllBugReports failed: ${it.message}") }.getOrDefault(emptyList())
 
 
-        /**
-         * Returns only automatically collected crash telemetry for the protected
-         * developer console. RLS remains the server-side authority for support admins.
-         */
-        suspend fun getCrashTelemetryReports(): List<BugReportRow> {
-            if (!AdminGuard.isCrashTelemetryAccessAllowed()) {
-                throw SecurityException("Crash telemetry is restricted to approved developers")
-            }
-            val client = client ?: throw IllegalStateException("Supabase is not configured")
-            return client.postgrest.from("dev_bug_reports").select {
-                filter {
-                    ilike("description", "%report_category=CRASH_TELEMETRY%")
-                }
-                order("created_at", Order.DESCENDING)
-                limit(500)
-            }.decodeList<BugReportRow>()
-        }
-
-        suspend fun getBugReportsByUser(): List<BugReportRow> = runCatching {
-            // Ownership is determined only by the authenticated Supabase UID.
-            // Never use user_email as an authorization filter: report inserts do not
-            // establish that email as the authenticated identity.
-            val activeUserId = Auth.getCurrentUserId() ?: return emptyList()
-            val client = client ?: return emptyList()
-            val rows = client.postgrest.from("dev_bug_reports").select {
-                filter {
-                    eq("user_id", activeUserId)
-                }
-                order("created_at", Order.DESCENDING)
-            }.decodeList<BugReportRow>()
-            rows.map { withSignedBugReportImage(it) }
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "getBugReportsByUser failed: ${it.message}") }.getOrDefault(emptyList())
+        
 
         suspend fun recordBugReport(
             userEmail: String,
@@ -1493,139 +895,16 @@ object SupabaseServices {
             true
         }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "recordBugReport failed: ${it.message}") }.getOrDefault(false)
 
-        suspend fun updateBugReportStatus(
-            id: String,
-            status: String,
-            developerReply: String? = null
-        ): Boolean = runCatching {
-            val client = client ?: return false
-            val payload = mutableMapOf<String, Any>("status" to status)
-            if (developerReply != null) payload["developer_reply"] = developerReply
-            client.postgrest.from("dev_bug_reports").update(payload) {
-                filter {
-                    eq("id", id)
-                }
-            }
-            true
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "updateBugReportStatus failed: ${it.message}") }.getOrDefault(false)
 
-        suspend fun deleteBugReport(id: String): Boolean = runCatching {
-            val client = client ?: return false
-            client.postgrest.from("dev_bug_reports").delete {
-                filter {
-                    eq("id", id)
-                }
-            }
-            true
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "deleteBugReport failed: ${it.message}") }.getOrDefault(false)
 
         // ── Chat Messages Operations ──
-        suspend fun getAllChatThreadsOrNull(): Map<String, List<ChatMessageRow>>? = runCatching {
-            val client = client ?: return null
-            val list = client.postgrest.from("dev_chat_messages").select {
-                order("created_at", Order.ASCENDING)
-            }.decodeList<ChatMessageRow>()
-            list.groupBy { it.userEmail.lowercase().trim() }
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "getAllChatThreads failed: ${it.message}") }.getOrNull()
 
-        suspend fun getAllChatThreads(): Map<String, List<ChatMessageRow>> =
-            getAllChatThreadsOrNull().orEmpty()
 
-        suspend fun getChatMessagesForCurrentUserOrNull(): List<ChatMessageRow>? = runCatching {
-            val activeUserId = Auth.getCurrentUserId() ?: return emptyList()
-            val client = client ?: return null
-            client.postgrest.from("dev_chat_messages").select {
-                filter {
-                    eq("user_id", activeUserId)
-                }
-                order("created_at", Order.ASCENDING)
-            }.decodeList<ChatMessageRow>()
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "getChatMessagesForCurrentUser failed: ${it.message}") }.getOrNull()
 
-        suspend fun getChatMessagesForCurrentUser(): List<ChatMessageRow> =
-            getChatMessagesForCurrentUserOrNull().orEmpty()
 
-        suspend fun sendChatMessage(
-            userEmail: String,
-            message: String,
-            sender: String = "developer",
-            targetUserId: String? = null,
-            accountNumber: String? = null,
-            messageId: String? = null
-        ): Boolean = runCatching {
-            val client = client ?: return false
-            val isUserMessage = sender.equals("user", ignoreCase = true)
-            val effectiveUserId = if (isUserMessage) Auth.getCurrentUserId() else targetUserId
-            if (effectiveUserId.isNullOrBlank()) return false
 
-            // The sender identity is always taken from the Supabase session, never
-            // from the caller-supplied email. Developer replies are attached to the
-            // recipient's UID so only that account can read them.
-            val effectiveEmail = if (isUserMessage) {
-                Auth.getCurrentUserEmail()?.trim()?.lowercase(java.util.Locale.ROOT)
-                    ?.takeIf { it.isNotBlank() }
-                    ?: return false
-            } else {
-                userEmail.trim().lowercase(java.util.Locale.ROOT)
-                    .takeIf { it.isNotBlank() }
-                    ?: return false
-            }
-            val row = ChatMessageRow(
-                id = messageId?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString(),
-                userId = effectiveUserId,
-                userEmail = effectiveEmail,
-                accountNumber = accountNumber,
-                sender = sender,
-                message = message,
-                createdAt = java.time.Instant.now().toString()
-            )
-            runCatching {
-                client.postgrest.from("dev_chat_messages").insert(row)
-                true
-            }.getOrElse { insertError ->
-                // A retry may follow a successful insert whose response was lost.
-                val alreadyPersisted = runCatching {
-                    client.postgrest.from("dev_chat_messages").select {
-                        filter {
-                            eq("id", row.id)
-                            eq("user_id", effectiveUserId)
-                            eq("sender", row.sender)
-                            eq("message", row.message)
-                        }
-                        limit(1)
-                    }.decodeList<ChatMessageRow>().isNotEmpty()
-                }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrDefault(false)
-                if (alreadyPersisted) true else throw insertError
-            }
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "sendChatMessage failed: ${it.message}") }.getOrDefault(false)
 
-        suspend fun editDevChatMessage(messageId: String, userId: String, message: String): Boolean = runCatching {
-            val client = client ?: return false
-            if (messageId.isBlank() || userId.isBlank() || message.isBlank() || message.length > 10000) return false
-            val params = buildJsonObject {
-                put("p_message_id", messageId)
-                put("p_user_id", userId)
-                put("p_message", message)
-            }
-            client.postgrest.rpc("qabas_edit_dev_chat_message", params).decodeAs<Boolean>()
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "editDevChatMessage failed: ${it.message}") }.getOrDefault(false)
 
-        suspend fun deleteDevChatMessage(messageId: String, userId: String): Boolean = runCatching {
-            val client = client ?: return false
-            if (messageId.isBlank() || userId.isBlank()) return false
-            val params = buildJsonObject {
-                put("p_message_id", messageId)
-                put("p_user_id", userId)
-            }
-            client.postgrest.rpc("qabas_delete_dev_chat_message", params).decodeAs<Boolean>()
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "deleteDevChatMessage failed: ${it.message}") }.getOrDefault(false)
-
-        suspend fun deleteDevChatThread(userId: String): Int? = runCatching {
-            val client = client ?: return null
-            if (userId.isBlank()) return null
-            val params = buildJsonObject { put("p_user_id", userId) }
-            client.postgrest.rpc("qabas_delete_dev_chat_thread", params).decodeAs<Int>()
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "deleteDevChatThread failed: ${it.message}") }.getOrNull()
 
         suspend fun upsertPushToken(userId: String, token: String): Boolean = runCatching {
             val client = client ?: return false
@@ -1682,55 +961,9 @@ object SupabaseServices {
             true
         }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "saveStyleObject failed: ${it.message}") }.getOrDefault(false)
 
-        suspend fun deleteStyleObject(id: String): Boolean = runCatching {
-            val client = client ?: return false
-            client.postgrest.from("styles").delete {
-                filter {
-                    eq("id", id)
-                }
-            }
-            true
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "deleteStyleObject failed: ${it.message}") }.getOrDefault(false)
 
-        suspend fun getMasterStyles(): List<MasterStyleRow> = runCatching {
-            val client = client ?: return emptyList()
-            client.postgrest.from("master_styles").select().decodeList<MasterStyleRow>()
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "getMasterStyles failed: ${it.message}") }.getOrDefault(emptyList())
 
-        suspend fun saveMasterStyle(
-            id: String,
-            name: String,
-            description: String?,
-            userId: String?,
-            compliance: Int,
-            payloadJson: String
-        ): Boolean = runCatching {
-            val client = client ?: return false
-            val parsedPayload = runCatching {
-                Json.decodeFromString<JsonObject>(payloadJson)
-            }.getOrDefault(JsonObject(emptyMap()))
-            val row = MasterStyleRow(
-                id = id,
-                name = name,
-                description = description,
-                userId = userId,
-                compliance = compliance,
-                payload = parsedPayload,
-                createdAt = java.time.Instant.now().toString()
-            )
-            client.postgrest.from("master_styles").upsert(row)
-            true
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "saveMasterStyle failed: ${it.message}") }.getOrDefault(false)
 
-        suspend fun deleteMasterStyle(id: String): Boolean = runCatching {
-            val client = client ?: return false
-            client.postgrest.from("master_styles").delete {
-                filter {
-                    eq("id", id)
-                }
-            }
-            true
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "deleteMasterStyle failed: ${it.message}") }.getOrDefault(false)
     }
 
     // ==========================================
@@ -1809,10 +1042,6 @@ object SupabaseServices {
             res.isSuccess
         }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrDefault(false)
 
-        suspend fun login(email: String, pass: String): Boolean = runCatching {
-            val res = SupabaseRepository.getInstance().login(email, pass)
-            res.isSuccess
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrDefault(false)
 
         suspend fun resetPassword(email: String): Boolean = runCatching {
             if (!isSupabaseAvailable) return false
@@ -2222,695 +1451,7 @@ object SupabaseServices {
             }.getOrNull()
         }
 
-        /** Reads only the allowlisted public fields from the community creator view. */
-        suspend fun getPublicCreatorProfile(creatorId: String): PublicCreatorProfileRow? {
-            if (isSyntheticOrLocalUserId(creatorId)) return null
-            return runCatching {
-                val client = client ?: return null
-                client.postgrest.from("community_profiles_public").select {
-                    filter { eq("id", creatorId) }
-                    limit(1)
-                }.decodeSingleOrNull<PublicCreatorProfileRow>()
-            }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure {
-                Log.w(TAG, "getPublicCreatorProfile failed")
-            }.getOrNull()
-        }
-
-        /**
-         * Read a public custom handle from the author's public reel snapshot.
-         * This avoids querying private user rows belonging to another account.
-         */
-        suspend fun getCreatorCustomId(creatorId: String): String? = runCatching {
-            val client = client ?: return null
-            if (creatorId.isBlank()) return null
-            client.postgrest.from("reels").select {
-                filter { eq("user_id", creatorId) }
-                order("created_at", Order.DESCENDING)
-                limit(1)
-            }.decodeList<ReelRow>().firstOrNull()?.userCustomId
-                ?.trim()?.removePrefix("@")?.takeIf { it.isNotBlank() }
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.w(TAG, "getCreatorCustomId failed") }.getOrNull()
-
-        /**
-         * جلب مقاطع الريلز النشطة مع تقرير تشخيصي دقيق (زمن الاستجابة، رمز HTTP، ومرحلة الفشل).
-         * يمنع الفشل الصامت ويتيح تفكيك الأعطال وإعادة تعيين قاطع الدائرة يدوياً.
-         */
-        suspend fun getActiveReelsDiagnosed(
-            limit: Int = 20,
-            offset: Int = 0,
-            forceBypassCircuitBreaker: Boolean = false
-        ): ReelsFetchDiagnosticResult {
-            val startTime = System.currentTimeMillis()
-            val endpoint = "${SupabaseConfig.url}/rest/v1/reels"
-
-            if (!isSupabaseAvailable) {
-                return ReelsFetchDiagnosticResult(
-                    reels = null,
-                    isSuccess = false,
-                    httpCode = 0,
-                    latencyMs = 0L,
-                    errorStage = "CONFIG",
-                    errorMessage = "إعدادات Supabase غير مهيأة أو المفاتيح مفقودة في البيئة",
-                    rawEndpoint = endpoint
-                )
             }
-
-            if (!forceBypassCircuitBreaker && !ReelSafetyGuardrails.isSupabaseCallsAllowed()) {
-                val remSec = ReelSafetyGuardrails.getCircuitRemainingCooldownSeconds()
-                return ReelsFetchDiagnosticResult(
-                    reels = null,
-                    isSuccess = false,
-                    httpCode = 429,
-                    latencyMs = 0L,
-                    errorStage = "CIRCUIT_BREAKER",
-                    errorMessage = "قاطع الدائرة نشط لحماية التطبيق من الاستنزاف (متبقي $remSec ثانية). انقر إعادة المحاولة لإلغائه فورياً",
-                    isCircuitBreakerActive = true,
-                    remainingCooldownSec = remSec,
-                    rawEndpoint = endpoint
-                )
-            }
-
-            if (forceBypassCircuitBreaker) {
-                ReelSafetyGuardrails.forceResetCircuitBreaker()
-            }
-
-            val client = client
-            if (client == null) {
-                return ReelsFetchDiagnosticResult(
-                    reels = null,
-                    isSuccess = false,
-                    httpCode = 0,
-                    latencyMs = System.currentTimeMillis() - startTime,
-                    errorStage = "CONFIG",
-                    errorMessage = "عميل Supabase غير متاح",
-                    rawEndpoint = endpoint
-                )
-            }
-
-            return try {
-                // نافذة النشر: المجدول لموعد لاحق لا يظهر قبل موعده، والمنتهي
-                // لا يظهر بعد انتهائه. القيم null تعني «بلا قيد» (صفوف قديمة
-                // قبل إضافة العمودين) فتبقى ظاهرة. التصفية هنا في الخادم
-                // لا في العميل حتى لا ينكسر ترقيم الصفحات (canLoadMore في
-                // ReelsScreen يعتمد على حجم الصفحة الخام).
-                val nowIso = java.time.Instant.now().toString()
-                val response = client.postgrest.from("reels").select {
-                    filter {
-                        eq("is_active", true)
-                        neq("publish_type", "injection")
-                        neq("is_silent_seed", true)
-                        filterNot("tags", FilterOperator.CS, "{silent_seed}")
-                        or {
-                            exact("publish_at", null)
-                            lte("publish_at", nowIso)
-                        }
-                        or {
-                            exact("expiry_at", null)
-                            gt("expiry_at", nowIso)
-                        }
-                    }
-                    order("created_at", Order.DESCENDING)
-                    order("id", Order.DESCENDING)
-                    range(offset.toLong(), (offset + limit - 1).toLong())
-                }
-                val latency = (System.currentTimeMillis() - startTime).coerceAtLeast(1L)
-                val list = response.decodeList<ReelRow>()
-                ReelSafetyGuardrails.recordNetworkSuccess()
-                ReelsFetchDiagnosticResult(
-                    reels = list,
-                    isSuccess = true,
-                    httpCode = 200,
-                    latencyMs = latency,
-                    errorStage = if (list.isEmpty()) "EMPTY" else null,
-                    errorMessage = if (list.isEmpty()) "لا توجد مقاطع نشطة مسجلة في السحابة حالياً" else null,
-                    rawEndpoint = endpoint
-                )
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (t: Throwable) {
-                val latency = (System.currentTimeMillis() - startTime).coerceAtLeast(1L)
-                // يُسجَّل الإخفاق بعد التصنيف أدناه، وعلى الأخطاء القابلة لإعادة المحاولة فقط.
-                Log.e(TAG, "getActiveReelsDiagnosed failed after ${latency}ms: ${t.javaClass.simpleName}: ${t.message}", t)
-
-                val msg = t.message.orEmpty()
-                val isTimeout = t is java.util.concurrent.TimeoutException ||
-                        t is kotlinx.coroutines.TimeoutCancellationException ||
-                        msg.contains("timeout", ignoreCase = true)
-                val isAuth = msg.contains("401", ignoreCase = true) ||
-                        msg.contains("JWT", ignoreCase = true) ||
-                        msg.contains("apikey", ignoreCase = true) ||
-                        msg.contains("Unauthorized", ignoreCase = true)
-                val isSerialization = t is kotlinx.serialization.SerializationException ||
-                        msg.contains("SerializationException") ||
-                        msg.contains("UnknownKey")
-						val isRateLimited = msg.contains("429") || msg.contains("Too Many Requests", ignoreCase = true)
-
-                val code = when {
-					isRateLimited -> 429
-                    isAuth -> 401
-                    isTimeout -> 408
-                    msg.contains("403") -> 403
-                    msg.contains("404") -> 404
-                    msg.contains("500") -> 500
-                    msg.contains("502") || msg.contains("503") || msg.contains("504") -> 503
-                    else -> 0
-                }
-
-                val stage = when {
-					isRateLimited -> "RATE_LIMITED"
-                    isSerialization -> "SERIALIZATION"
-                    isAuth -> "AUTH"
-                    isTimeout -> "TIMEOUT"
-                    else -> "NETWORK"
-                }
-				// القاطع يُغلَق فقط على الأخطاء العابرة القابلة لإعادة المحاولة (429/مهلة/5xx/شبكة)؛
-				// أخطاء المصادقة والتسلسل لا تُغلقه.
-				val isRetryable = !isAuth && !isSerialization && (isRateLimited || isTimeout || code == 500 || code == 503 || code == 0)
-				ReelSafetyGuardrails.recordNetworkFailure(isRetryable = isRetryable)
-
-                val sanitizedMsg = msg
-                    .replace(Regex("https?://[^\\s'\"]+"), "[🔒 مسار السحابة محمي]")
-                    .replace(Regex("Unable to resolve host \"[^\"]+\":"), "تعذر حل عنوان الخادم (DNS):")
-                    .take(180)
-
-                val userFriendlyMessage = when (stage) {
-                    "SERIALIZATION" -> "خطأ في بنية حقول البيانات (Serialization)"
-                    "AUTH" -> "خطأ في صلاحيات مفتاح السحابة (HTTP 401/403)"
-                    "TIMEOUT" -> "انتهت مهلة استجابة السحابة (${latency}ms)"
-					"RATE_LIMITED" -> "بلغت الريلز حد معدل طلبات السحابة (HTTP 429)، وستعاد المحاولة بعد التهدئة"
-                    else -> if (sanitizedMsg.isNotBlank()) "تعذر الاتصال بالسحابة: $sanitizedMsg" else "تعذر الاتصال بالسحابة (تحقق من الإنترنت)"
-                }
-
-                ReelsFetchDiagnosticResult(
-                    reels = null,
-                    isSuccess = false,
-                    httpCode = if (code != 0) code else null,
-                    latencyMs = latency,
-                    errorStage = stage,
-                    errorMessage = userFriendlyMessage,
-                    isCircuitBreakerActive = !ReelSafetyGuardrails.isSupabaseCallsAllowed(),
-                    remainingCooldownSec = ReelSafetyGuardrails.getCircuitRemainingCooldownSeconds(),
-                    rawEndpoint = "[🔒 https://*.supabase.co/rest/v1/reels]"
-                )
-            }
-        }
-
-        /**
-         * جلب مقاطع الريلز النشطة — الأحدث أولاً (created_at ثم id لضمان ترتيب ثابت)
-         * مع ترقيم صفحات مدى (range) لتمرير لانهائي.
-         * تعيد null عند فشل الشبكة/العميل، وقائمة فارغة عند عدم وجود مقاطع — للتمييز بينهما.
-         */
-        suspend fun getActiveReels(
-            limit: Int = 20,
-            offset: Int = 0
-        ): List<ReelRow>? = getActiveReelsDiagnosed(limit, offset).reels
-
-        suspend fun getPublicCreatorReels(creatorId: String, maxItems: Int = 60): List<ReelRow> = runCatching {
-            val client = client ?: return emptyList()
-            if (creatorId.isBlank()) return emptyList()
-            // النافذة نفسها كالخلاصة: المجدول والمنتهي لا يظهران في العرض العام.
-            val nowIso = java.time.Instant.now().toString()
-            client.postgrest.from("reels").select {
-                filter {
-                    eq("user_id", creatorId)
-                    eq("is_active", true)
-                    or {
-                        exact("publish_at", null)
-                        lte("publish_at", nowIso)
-                    }
-                    or {
-                        exact("expiry_at", null)
-                        gt("expiry_at", nowIso)
-                    }
-                }
-                order("created_at", Order.DESCENDING)
-                limit(maxItems.coerceIn(1, 100).toLong())
-            }.decodeList<ReelRow>()
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.w(TAG, "getPublicCreatorReels failed: ${it.message}") }.getOrDefault(emptyList())
-
-
-        /** جلب الفيديوهات المخصصة لوضع الأثر (المحقونة صامتاً) */
-        suspend fun getSilentSeedReels(): List<ReelRow>? = runCatching {
-            val client = client ?: return null
-            client.postgrest.from("reels").select {
-                filter {
-                    eq("is_active", true)
-                    eq("publish_type", "injection")
-                    eq("is_silent_seed", true)
-                    // يشترط النوع وعلم الأثر والوسم معاً لتجنب تنزيل مقطع عادي بالخطأ.
-                    cs("tags", listOf("silent_seed"))
-                }
-                order("created_at", Order.DESCENDING)
-            }.decodeList<ReelRow>()
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "getSilentSeedReels failed: ${it.message}") }.getOrNull()
-
-        suspend fun saveReel(
-            userId: String,
-            title: String,
-            description: String?,
-            videoUrl: String,
-            thumbnailUrl: String?,
-            tags: List<String>,
-            userName: String = "صانع محتوى",
-            userAvatar: String? = null,
-            publishAt: String? = null,
-            expiryAt: String? = null,
-            quality: String = "high",
-            aiAnalysis: String? = null,
-            isSilentSeed: Boolean = false,
-            isFeaturedByDev: Boolean = false,
-            publishType: String = "normal",
-            aspectRatio: String = "9:16"
-        ): ReelRow {
-            val client = client ?: run {
-                val err = "خدمات سحابة Supabase غير متوفرة أو غير مهيأة"
-                Log.e("ReelPublish", err)
-                throw IllegalStateException(err)
-            }
-            val currentAuthUid = SupabaseServices.Auth.getCurrentUserId()
-            if (currentAuthUid.isNullOrBlank()) {
-                val err = "لا توجد جلسة مصادقة نشطة (auth.uid is null). يلزم تسجيل الدخول لإدراج ريلز."
-                Log.e("ReelPublish", err)
-                throw IllegalStateException(err)
-            }
-            val effectiveUserId = currentAuthUid
-
-            if (title.isBlank()) {
-                val err = "عنوان الريلز مطلوب ولا يمكن أن يكون فارغاً (title is empty)"
-                Log.e("ReelPublish", err)
-                throw IllegalArgumentException(err)
-            }
-            if (videoUrl.isBlank()) {
-                val err = "رابط الفيديو مطلوب ولا يمكن أن يكون فارغاً (video_url is empty)"
-                Log.e("ReelPublish", err)
-                throw IllegalArgumentException(err)
-            }
-            if (effectiveUserId.isBlank()) {
-                val err = "معرف المستخدم مطلوب ولا يمكن أن يكون فارغاً (user_id is empty)"
-                Log.e("ReelPublish", err)
-                throw IllegalArgumentException(err)
-            }
-
-            val creatorCustomId = runCatching {
-                client.postgrest.from("users").select {
-                    filter { eq("id", effectiveUserId) }
-                    limit(1)
-                }.decodeSingleOrNull<UserRow>()?.customId?.trim()?.removePrefix("@")
-                    ?.takeIf { it.isNotBlank() }
-            }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.w("ReelPublish", "Could not load creator custom_id") }.getOrNull()
-
-            val now = java.time.Instant.now().toString()
-            val payload = ReelInsertPayload(
-                id = UUID.randomUUID().toString(),
-                userId = effectiveUserId,
-                userCustomId = creatorCustomId,
-                userName = userName.ifBlank { "مستخدم خادم المسلم" },
-                userAvatar = userAvatar,
-                title = title.trim(),
-                description = description,
-                videoUrl = videoUrl.trim(),
-                thumbnailUrl = thumbnailUrl,
-                tags = tags,
-                publishAt = publishAt ?: now,
-                expiryAt = expiryAt,
-                quality = quality,
-                aiAnalysis = aiAnalysis,
-                publishType = publishType,
-                isSilentSeed = isSilentSeed,
-                isFeaturedByDev = isFeaturedByDev,
-                metadata = buildJsonObject {
-                    put("aspect_ratio", aspectRatio)
-                }
-            )
-
-            // User-supplied video URLs may contain temporary access tokens; keep them and titles out of Logcat.
-            Log.d("ReelPublish", "saveReel: Inserting reel row")
-
-            return try {
-                val saved = client.postgrest.from("reels").insert(payload) {
-                    select()
-                }.decodeSingle<ReelRow>()
-                // Normal user publishes enter the moderation queue; dev-published
-                // featured / silent-seed reels skip it (dev-published by definition).
-                // Best-effort: a queue failure must never fail the publish itself.
-                if (publishType == "normal") {
-                    runCatching {
-                        DevWorkQueuesRepository.enqueueReelForModeration(saved.id, effectiveUserId)
-                    }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
-                }
-                saved
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
-                Log.e("ReelPublish", "Supabase reels insert error: ${e.message}", e)
-                throw e
-            }
-        }
-
-        suspend fun deleteReel(reelId: String): Boolean = runCatching {
-            val client = client ?: return false
-            client.postgrest.from("reels").delete {
-                filter {
-                    eq("id", reelId)
-                }
-            }
-            val remaining = client.postgrest.from("reels").select {
-                filter {
-                    eq("id", reelId)
-                }
-                limit(1)
-            }.decodeList<ReelRow>()
-            remaining.isEmpty()
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "deleteReel failed: ${it.message}") }.getOrDefault(false)
-
-        suspend fun toggleReelActive(reelId: String, isActive: Boolean): Boolean = runCatching {
-            val client = client ?: return false
-            client.postgrest.from("reels").update(mapOf("is_active" to isActive)) {
-                filter {
-                    eq("id", reelId)
-                }
-            }
-            true
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "toggleReelActive failed: ${it.message}") }.getOrDefault(false)
-
-        private suspend fun ensureStarterReel(reelId: String, creatorId: String): Boolean = runCatching {
-            val client = client ?: return false
-            val authUid = SupabaseServices.Auth.getCurrentUserId()
-                ?: return false
-            if (authUid != creatorId) return false
-
-            // Seed reels are provisioned once by the database migration under the
-            // platform-owned "qabas_system" identity. A viewer must never create
-            // a platform reel or become its owner as a side effect of interacting.
-            val rows = client.postgrest.from("reels").select {
-                filter { eq("id", reelId) }
-                limit(1)
-            }.decodeList<ReelRow>()
-            rows.isNotEmpty()
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { e ->
-            Log.w(TAG, "ensureStarterReel failed for $reelId: ${e.message}")
-        }.getOrDefault(false)
-
-        suspend fun likeReel(reelId: String, userId: String): Boolean = runCatching {
-            lastInteractionError = null
-            val client = client ?: return false
-            val authUid = SupabaseServices.Auth.getCurrentUserId()
-                ?: run {
-                    lastInteractionError = "يجب تسجيل الدخول للإعجاب"
-                    return false
-                }
-            if (authUid != userId) {
-                lastInteractionError = "هوية المستخدم لا تطابق جلسة المصادقة الحالية"
-                return false
-            }
-
-            if (reelId.startsWith("qabas_") && !ensureStarterReel(reelId, authUid)) {
-                lastInteractionError = "تعذر تجهيز المقطع السحابي للتفاعل"
-                return false
-            }
-
-            val row = ReelBookmarkRow(reelId = reelId, userId = authUid)
-            client.postgrest.from("reel_likes").upsert(row) {
-                onConflict = "reel_id,user_id"
-            }
-            true
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { e ->
-            val msg = e.message.orEmpty()
-            Log.e(TAG, "likeReel failed for reel $reelId, user $userId: $msg", e)
-            lastInteractionError = msg
-        }.getOrDefault(false)
-
-        suspend fun unlikeReel(reelId: String, userId: String): Boolean = runCatching {
-            lastInteractionError = null
-            val client = client ?: return false
-            val authUid = SupabaseServices.Auth.getCurrentUserId()
-                ?: run {
-                    lastInteractionError = "يجب تسجيل الدخول"
-                    return false
-                }
-            if (authUid != userId) {
-                lastInteractionError = "هوية المستخدم لا تطابق جلسة المصادقة الحالية"
-                return false
-            }
-
-            client.postgrest.from("reel_likes").delete {
-                filter {
-                    eq("reel_id", reelId)
-                    eq("user_id", authUid)
-                }
-            }
-            true
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { e ->
-            val msg = e.message.orEmpty()
-            Log.e(TAG, "unlikeReel failed for reel $reelId, user $userId: $msg")
-            lastInteractionError = msg
-        }.getOrDefault(false)
-
-        suspend fun getReelLikesCount(reelId: String): Int? = runCatching {
-            val client = client ?: return null
-            client.postgrest.from("reels").select(
-                columns = io.github.jan.supabase.postgrest.query.Columns.list("likes_count")
-            ) {
-                filter { eq("id", reelId) }
-                limit(1)
-            }.decodeSingleOrNull<ReelLikesCountRow>()?.likesCount
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { e ->
-            Log.e(TAG, "getReelLikesCount failed for reel $reelId: ${e.message}")
-        }.getOrNull()
-
-        suspend fun getReelComments(reelId: String): List<ReelCommentRow>? = runCatching {
-            val client = client ?: return null
-            // ق67: بلا حدّ كان التحميل غير محدود (مقطع شعبي = آلاف
-            // التعليقات دفعة واحدة). الأحدث 200 أولاً ثم تُعكَس لتُعرض
-            // الأقدم أولاً كما كان.
-            client.postgrest.from("reel_comments").select {
-                filter {
-                    eq("reel_id", reelId)
-                }
-                order("created_at", Order.DESCENDING)
-                limit(200)
-            }.decodeList<ReelCommentRow>().reversed()
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "getReelComments failed: ${it.message}") }.getOrNull()
-
-        suspend fun addReelBookmark(reelId: String, userId: String): Boolean = runCatching {
-            lastInteractionError = null
-            val client = client ?: return false
-            val authUid = SupabaseServices.Auth.getCurrentUserId()
-                ?: run {
-                    lastInteractionError = "يجب تسجيل الدخول"
-                    return false
-                }
-            if (authUid != userId) {
-                lastInteractionError = "هوية المستخدم لا تطابق جلسة المصادقة الحالية"
-                return false
-            }
-            if (reelId.startsWith("qabas_") && !ensureStarterReel(reelId, authUid)) {
-                lastInteractionError = "تعذر تجهيز المقطع السحابي للحفظ"
-                return false
-            }
-            val row = ReelBookmarkRow(reelId = reelId, userId = authUid)
-            client.postgrest.from("reel_bookmarks").upsert(row) {
-                onConflict = "reel_id,user_id"
-            }
-            true
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { e ->
-            val msg = e.message.orEmpty()
-            Log.e(TAG, "addReelBookmark failed: $msg")
-            lastInteractionError = msg
-        }.getOrDefault(false)
-
-        suspend fun removeReelBookmark(reelId: String, userId: String): Boolean = runCatching {
-            val client = client ?: return false
-            val authUid = SupabaseServices.Auth.getCurrentUserId()
-                ?: return false
-            if (authUid != userId) return false
-            client.postgrest.from("reel_bookmarks").delete {
-                filter {
-                    eq("reel_id", reelId)
-                    eq("user_id", authUid)
-                }
-            }
-            true
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { e -> Log.e(TAG, "removeReelBookmark failed: ${e.message}") }.getOrDefault(false)
-
-        suspend fun addReelComment(
-            reelId: String,
-            userId: String,
-            userName: String,
-            commentText: String
-        ): ReelCommentRow? = runCatching {
-            val client = client ?: return null
-            val authUid = SupabaseServices.Auth.getCurrentUserId()
-                ?: return null
-            if (authUid != userId || reelId.isBlank()) {
-                Log.w(TAG, "addReelComment rejected an invalid caller identity or reel id")
-                return null
-            }
-
-            if (reelId.startsWith("qabas_") && !ensureStarterReel(reelId, authUid)) {
-                Log.w(TAG, "addReelComment could not ensure cloud starter reel")
-                return null
-            }
-
-            val safeName = userName.trim().take(60).ifBlank { "مستخدم خادم المسلم" }
-            val authorCustomId = client.postgrest.from("users").select {
-                filter { eq("id", authUid) }
-                limit(1)
-            }.decodeSingleOrNull<UserRow>()?.customId
-                ?.trim()?.removePrefix("@")?.takeIf { it.isNotBlank() }
-
-            val comment = ReelCommentRow(
-                id = java.util.UUID.randomUUID().toString(),
-                reelId = reelId,
-                userId = authUid,
-                userName = safeName,
-                userCustomId = authorCustomId,
-                commentText = commentText,
-                likesCount = 0,
-                createdAt = java.time.Instant.now().toString()
-            )
-            client.postgrest.from("reel_comments").insert(comment) {
-                select()
-            }.decodeSingleOrNull<ReelCommentRow>()
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "addReelComment failed: ${it.message}") }.getOrNull()
-
-        /** Update a comment only when the current authenticated user owns the row. */
-        suspend fun updateReelComment(
-            commentId: String,
-            userId: String,
-            commentText: String
-        ): ReelCommentRow? = runCatching {
-            val client = client ?: return null
-            val authUid = SupabaseServices.Auth.getCurrentUserId()
-                ?: return null
-            val safeText = commentText.trim()
-            if (authUid != userId || commentId.isBlank() || safeText.isBlank()) return null
-
-            client.postgrest.from("reel_comments").update({
-                set("comment_text", safeText)
-                set("updated_at", java.time.Instant.now().toString())
-            }) {
-                filter {
-                    eq("id", commentId)
-                    eq("user_id", authUid)
-                }
-                select()
-            }.decodeSingleOrNull<ReelCommentRow>()
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "updateReelComment failed: ${it.message}") }.getOrNull()
-
-        /** Delete a comment only when the current authenticated user owns the row. */
-        suspend fun deleteReelComment(commentId: String, userId: String): Boolean = runCatching {
-            val client = client ?: return false
-            val authUid = SupabaseServices.Auth.getCurrentUserId()
-                ?: return false
-            if (authUid != userId || commentId.isBlank()) return false
-
-            client.postgrest.from("reel_comments").delete {
-                filter {
-                    eq("id", commentId)
-                    eq("user_id", authUid)
-                }
-                select()
-            }.decodeList<ReelCommentRow>().isNotEmpty()
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "deleteReelComment failed: ${it.message}") }.getOrDefault(false)
-
-        suspend fun getBookmarkedReelIds(userId: String): Set<String>? = runCatching {
-            val client = client ?: return null
-            val authUid = SupabaseServices.Auth.getCurrentUserId() ?: return null
-            if (authUid != userId) return null
-            client.postgrest.from("reel_bookmarks").select(columns = io.github.jan.supabase.postgrest.query.Columns.list("reel_id")) {
-                filter { eq("user_id", authUid) }
-            }.decodeList<ReelBookmarkRow>().mapNotNull { it.reelId }.toSet()
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "getBookmarkedReelIds failed: ${it.message}") }.getOrNull()
-
-        suspend fun getLikedReelIds(userId: String): Set<String>? = runCatching {
-            val client = client ?: return null
-            // Bind the query to the canonical AuthState UID; Supabase RLS remains authoritative.
-            val authUid = SupabaseServices.Auth.getCurrentUserId()
-                ?: return null
-            if (authUid != userId) return null
-            client.postgrest.from("reel_likes").select(columns = io.github.jan.supabase.postgrest.query.Columns.list("reel_id")) {
-                filter { eq("user_id", authUid) }
-            }.decodeList<ReelBookmarkRow>().mapNotNull { it.reelId }.toSet()
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.w(TAG, "getLikedReelIds failed (${it.javaClass.simpleName})") }.getOrNull()
-
-        /**
-         * Returns the signed-in user's activity only. RLS is enforced by Supabase as a
-         * second boundary; this method also verifies that the supplied UID is the live UID.
-         */
-        suspend fun getUserReelActivity(userId: String): ReelActivitySnapshot? =
-            getCurrentProfileSnapshot(userId)?.activity
-
-        suspend fun removeReelWatchHistory(reelId: String, userId: String): Boolean = runCatching {
-            val client = client ?: return false
-            val authUid = SupabaseServices.Auth.getCurrentUserId()
-                ?: return false
-            if (authUid != userId || reelId.isBlank()) return false
-            client.postgrest.from("reel_history").delete {
-                filter {
-                    eq("reel_id", reelId)
-                    eq("user_id", authUid)
-                }
-            }
-            true
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "removeReelWatchHistory failed: ${it.message}") }.getOrDefault(false)
-
-        suspend fun clearReelWatchHistory(userId: String): Boolean = runCatching {
-            val client = client ?: return false
-            val authUid = SupabaseServices.Auth.getCurrentUserId()
-                ?: return false
-            if (authUid != userId) return false
-            client.postgrest.from("reel_history").delete {
-                filter { eq("user_id", authUid) }
-            }
-            true
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "clearReelWatchHistory failed: ${it.message}") }.getOrDefault(false)
-
-        suspend fun getReelById(reelId: String): ReelRow? = runCatching {
-            if (reelId.isBlank()) return null
-            val client = client ?: return null
-            client.postgrest.from("reels").select {
-                filter { eq("id", reelId) }
-                limit(1)
-            }.decodeList<ReelRow>().firstOrNull()
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "getReelById failed: ${it.message}") }.getOrNull()
-
-        // ==========================================
-        // سجل المشاهدات السحابي (reel_history)
-        // ==========================================
-
-        /**
-         * يسجل مشاهدة واحدة لكل مستخدم/مقطع عبر معاملة ذرّية في Supabase.
-         * القيمة المعادة هي العدد السحابي الحالي، بما في ذلك عند تكرار المشاهدة.
-         */
-        suspend fun recordReelWatch(reelId: String, userId: String, watchedDurationSec: Int): Int? = runCatching {
-            val client = client ?: return null
-            val authUid = SupabaseServices.Auth.getCurrentUserId() ?: return null
-            if (authUid != userId || reelId.isBlank()) return null
-
-            val params = buildJsonObject {
-                put("p_reel_id", reelId)
-                put("p_watched_duration_sec", watchedDurationSec.coerceIn(0, 3600))
-            }
-            client.postgrest.rpc("record_reel_view", params).decodeAs<Int>()
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "recordReelWatch failed: ${it.message}") }.getOrNull()
-
-        /**
-         * يسجل مشاركة واحدة لكل مستخدم/مقطع عبر معاملة ذرّية في Supabase
-         * (ق42 — على غرار record_reel_view: جدول reel_shares بمفتاح
-         * فريد (reel_id, user_id)، والزيادة عند أول إدراج فقط).
-         * القيمة المعادة هي العدد السحابي الحالي، بما في ذلك عند تكرار
-         * المشاركة. يرجع null بصمت قبل تطبيق ترحيل record_reel_share.
-         */
-        suspend fun recordReelShare(reelId: String, userId: String): Int? = runCatching {
-            val client = client ?: return null
-            val authUid = SupabaseServices.Auth.getCurrentUserId() ?: return null
-            if (authUid != userId || reelId.isBlank()) return null
-
-            val params = buildJsonObject {
-                put("p_reel_id", reelId)
-            }
-            client.postgrest.rpc("record_reel_share", params).decodeAs<Int>()
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "recordReelShare failed: ${it.message}") }.getOrNull()
-    }
 
     // ==========================================
     // UserSettings Operations
@@ -2979,34 +1520,6 @@ object SupabaseServices {
 
     }
 
-    // ==========================================
-    // Verified Creators Operations
-    // ==========================================
-    object VerifiedCreators {
-        suspend fun getVerifiedIds(): List<String> = runCatching {
-            val client = client ?: return emptyList()
-            client.postgrest.from("verified_creators").select()
-                .decodeList<VerifiedCreatorRow>()
-                .map { it.id }
-                .filter { it.isNotBlank() }
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "getVerifiedIds failed: ${it.message}") }.getOrDefault(emptyList())
-
-        suspend fun addVerified(id: String): Boolean = runCatching {
-            val client = client ?: return false
-            client.postgrest.from("verified_creators").upsert(mapOf("id" to id))
-            true
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "addVerified failed: ${it.message}") }.getOrDefault(false)
-
-        suspend fun removeVerified(id: String): Boolean = runCatching {
-            val client = client ?: return false
-            client.postgrest.from("verified_creators").delete {
-                filter {
-                    eq("id", id)
-                }
-            }
-            true
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "removeVerified failed: ${it.message}") }.getOrDefault(false)
-    }
 
     // ==========================================
     // AppReviews Operations
@@ -3025,7 +1538,8 @@ object SupabaseServices {
             @SerialName("created_at") val createdAt: String? = null
         )
 
-        /**
+        
+/**
          * عدد أصوات "مفيد" الحقيقي من صفوف `review_helpful_votes`؛ عند غياب
          * الجدول (قبل تطبيق الترحيل) يُبقي العدد المخزّن في الصف نفسه.
          */
@@ -3237,21 +1751,6 @@ object SupabaseServices {
     // Feedback Operations
     // ==========================================
     object Feedback {
-        suspend fun submitFeedback(type: String, message: String, userName: String): Result<Unit> = runCatching {
-            if (!isSupabaseAvailable) return Result.failure(IllegalStateException("Supabase not available"))
-            val client = client ?: return Result.failure(IllegalStateException("Supabase client is null"))
-            val uid = Auth.getCurrentUserId()
-            val payload = mutableMapOf<String, Any>(
-                "report_type" to type,
-                "description" to message,
-                "user_email" to userName.ifBlank { "user@qabas.app" }
-            )
-            if (!uid.isNullOrBlank()) {
-                payload["user_id"] = uid
-            }
-            client.postgrest.from("dev_bug_reports").insert(payload)
-            Unit
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
     }
 
     // ==========================================
@@ -3299,40 +1798,8 @@ object SupabaseServices {
                 .build()
         }
 
-        /**
-         * (ق63) ترميز مقاطع مسار الكائن مقطعاً مقطعاً — المسار الخام بمسافات
-         * أو عربية أو `#`/`?` يكسر رابط الطلب (OkHttp يرفض المسافات) ويعيد
-         * رابطاً عاماً مكسوراً حتى حين ينجح الطلب. كان الرفع الخاص يرمّز
-         * والرفع العام لا — الآن دالة واحدة مشتركة للمسارين.
-         */
-        private fun encodeObjectPath(path: String): String =
-            path.split('/').joinToString("/") {
-                java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20")
-            }
-
-        /**
-         * (ق63) تنفيذ طلب رفع مع محاولة إضافية واحدة عند عطل شبكة عابر
-         * (IOException) فقط — أخطاء HTTP (401/403/409/413) حاسمة ولا تُعاد،
-         * والتحقق من الملف/المفتاح/الرمز قبل الطلب لا يُعاد أصلاً. جسم
-         * الطلب يُعاد فتحه من الملف في كل محاولة (CountingRequestBody
-         * يفتح مجرى جديداً في كل writeTo) فلا بايتات مكررة داخل المحاولة.
-         * غير معلَّق (بلا delay) لأن المنادين داخل runCatching غير معلَّق؛
-         * النوم ثانية واحدة على خيط IO مقبول.
-         */
-        private fun executeUploadWithRetry(request: Request): Response {
-            var lastError: IOException? = null
-            repeat(2) { attempt ->
-                try {
-                    return rawHttpClient.newCall(request).execute()
-                } catch (e: IOException) {
-                    lastError = e
-                    Log.w(TAG, "upload network attempt ${attempt + 1}/2 failed: ${e.message}")
-                    if (attempt == 0) runCatching { Thread.sleep(1000L) }
-                }
-            }
-            throw lastError ?: IOException("upload failed")
-        }
-
+        
+        
         /** جسم طلب عدّاد: يبث البايتات المرسلة أثناء الرفع (عداد رقمي حقيقي). */
         private class CountingRequestBody(
             private val file: File,
@@ -3483,7 +1950,42 @@ object SupabaseServices {
             client.storage.from(bucketName).publicUrl(path)
         }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "uploadFile failed: ${it.message}") }.getOrNull()
 
-        /**
+        
+/**
+         * (ق63) ترميز مقاطع مسار الكائن مقطعاً مقطعاً — المسار الخام بمسافات
+         * أو عربية أو `#`/`?` يكسر رابط الطلب (OkHttp يرفض المسافات) ويعيد
+         * رابطاً عاماً مكسوراً حتى حين ينجح الطلب. كان الرفع الخاص يرمّز
+         * والرفع العام لا — الآن دالة واحدة مشتركة للمسارين.
+         */
+        private fun encodeObjectPath(path: String): String =
+            path.split('/').joinToString("/") {
+                java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20")
+            }
+
+/**
+         * (ق63) تنفيذ طلب رفع مع محاولة إضافية واحدة عند عطل شبكة عابر
+         * (IOException) فقط — أخطاء HTTP (401/403/409/413) حاسمة ولا تُعاد،
+         * والتحقق من الملف/المفتاح/الرمز قبل الطلب لا يُعاد أصلاً. جسم
+         * الطلب يُعاد فتحه من الملف في كل محاولة (CountingRequestBody
+         * يفتح مجرى جديداً في كل writeTo) فلا بايتات مكررة داخل المحاولة.
+         * غير معلَّق (بلا delay) لأن المنادين داخل runCatching غير معلَّق؛
+         * النوم ثانية واحدة على خيط IO مقبول.
+         */
+        private fun executeUploadWithRetry(request: Request): Response {
+            var lastError: IOException? = null
+            repeat(2) { attempt ->
+                try {
+                    return rawHttpClient.newCall(request).execute()
+                } catch (e: IOException) {
+                    lastError = e
+                    Log.w(TAG, "upload network attempt ${attempt + 1}/2 failed: ${e.message}")
+                    if (attempt == 0) runCatching { Thread.sleep(1000L) }
+                }
+            }
+            throw lastError ?: IOException("upload failed")
+        }
+
+/**
          * ق171: فك ترميز مسار كائن مستخرج من رابط عام — الروابط العامة
          * تحمل المقاطع مرمّزة (%20 للمسافة، %D9%85... للعربية)؛ وحذف
          * السحابة وتوقيعها يتوقعان المسار الخام، فكان حذف ملف بمسافات
@@ -3597,10 +2099,6 @@ object SupabaseServices {
             }.getOrDefault(false)
         }
 
-        fun getPublicUrl(bucketName: String, path: String): String? {
-            val client = client ?: return null
-            return client.storage.from(bucketName).publicUrl(path)
-        }
 
         suspend fun listFiles(bucketName: String, path: String = ""): List<RemoteFile> = runCatching {
             val client = client ?: return emptyList()
@@ -3625,54 +2123,7 @@ object SupabaseServices {
             true
         }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onFailure { Log.e(TAG, "deleteFiles failed: ${it.message}") }.getOrDefault(false)
 
-        /**
-         * التحقق من وجود وجاهزية رابط الفيديو في Supabase Storage قبل العرض في المشغل،
-         * مع آلية إعادة المحاولة (Retry logic مع التراجع الأسّي) لمعالجة تأخير التحديث والمزامنة في السحابة.
-         */
-        suspend fun verifyVideoAvailabilityWithRetry(
-            videoUrl: String,
-            maxRetries: Int = 3,
-            initialDelayMs: Long = 1000L
-        ): Boolean = withContext(Dispatchers.IO) {
-            if (videoUrl.isBlank()) return@withContext false
-
-            // المسارات والروابط المحلية (content, file, android.resource) جاهزة محلياً دائماً
-            if (!videoUrl.startsWith("http://", ignoreCase = true) &&
-                !videoUrl.startsWith("https://", ignoreCase = true)
-            ) {
-                return@withContext true
             }
-
-            var currentDelay = initialDelayMs
-            for (attempt in 1..maxRetries) {
-                val isAvailable = runCatching {
-                    val req = Request.Builder()
-                        .url(videoUrl)
-                        .head() // Head request خفيف للتحقق دون تحميل الفيديو بالكامل
-                        .header("User-Agent", ExoPlayerFactory.USER_AGENT)
-                        .build()
-                    rawHttpClient.newCall(req).execute().use { resp ->
-                        val code = resp.code
-                        resp.isSuccessful || code == 200 || code == 206 || code == 304
-                    }
-                }.getOrDefault(false)
-
-                if (isAvailable) {
-                    Log.d(TAG, "verifyVideoAvailabilityWithRetry: URL verified successfully on attempt $attempt -> $videoUrl")
-                    return@withContext true
-                }
-
-                Log.w(TAG, "verifyVideoAvailabilityWithRetry: attempt $attempt/$maxRetries failed for $videoUrl. Retrying in ${currentDelay}ms...")
-                if (attempt < maxRetries) {
-                    delay(currentDelay)
-                    currentDelay *= 2 // Exponential backoff (1s, 2s, 4s...)
-                }
-            }
-
-            Log.e(TAG, "verifyVideoAvailabilityWithRetry: Video URL unavailable after $maxRetries attempts -> $videoUrl")
-            false
-        }
-    }
 
     data class RemoteFile(
         val name: String = "",
@@ -3867,21 +2318,7 @@ object SupabaseServices {
     enum class PointsWindow { WEEK, LAST_WEEK, MONTH, ALL_TIME }
 
     @Serializable
-    data class LeaderboardRow(
-        @SerialName("user_id") val userId: String = "",
-        val name: String = "",
-        val points: Long = 0L,
-        @SerialName("is_eligible") val isEligible: Boolean = true,
-        @SerialName("avatar_url") val avatarUrl: String? = null,
-        /**
-         * ترتيب المستخدم في الأسبوع السابق (لأسهم الحركة فقط). null تعني
-         * "لا بيانات أسبوع سابق" — فلا يظهر أي سهم أبداً، ولا يُخترع سهم.
-         * لا يُقرأ من أي جدول؛ تملؤه getCommunityPointsLeaderboard فقط.
-         */
-        @SerialName("previous_rank") val previousRank: Int? = null
-    )
 
-    @Serializable
     data class AppReviewDto(
         val id: String = UUID.randomUUID().toString(),
         @SerialName("user_id") val userId: String? = null,
@@ -4000,6 +2437,36 @@ object SupabaseServices {
         @SerialName("full_name") val fullName: String? = null,
         @SerialName("avatar_url") val avatarUrl: String? = null
     )
+
+/**
+ * عنصر في سجل الريلز (مشاهدات أو محفوظات أو معجبات)
+ */
+@Immutable
+data class ReelHistoryItem(
+    val reelId: String,
+    val title: String,
+    val userName: String,
+    val userAvatar: String?,
+    val videoUrl: String,
+    val timestamp: Long = System.currentTimeMillis(),
+    val watchedDurationSec: Int = 0,
+    val category: String = "عام",
+    val thumbnailUrl: String? = null
+)
+
+@Immutable
+data class ReelActivitySnapshot(
+    val watchHistory: List<ReelHistoryItem> = emptyList(),
+    val savedReels: List<ReelHistoryItem> = emptyList(),
+    val likedReels: List<ReelHistoryItem> = emptyList(),
+    val totalWatchSeconds: Long = 0L,
+    val watchHistoryCount: Int = watchHistory.size,
+    val savedReelsCount: Int = savedReels.size,
+    val likedReelsCount: Int = likedReels.size,
+    val watchHistoryTruncated: Boolean = false,
+    val savedReelsTruncated: Boolean = false,
+    val likedReelsTruncated: Boolean = false
+)
 
     data class CurrentProfileSnapshot(
         val user: UserRow?,
