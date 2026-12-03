@@ -6,6 +6,20 @@ package com.qabas.app
  * تتضمن السلسلة كافة الدروس المعتمدة بروابطها المباشرة للاستماع والتنزيل والمشاهدة،
  * مع تصنيفها الكامل تحت اسم الشيخ وسلسلته العقدية المباركة.
  */
+// ─── جولة إصلاح v1.4.0 (B7) ─── نُقل حرفياً من ملف محذوف كان يعرّف هذا الرمز وحده ───
+// المصدر: AudioLibraryScreen.kt المحذوفة (أسطر 1408–1418).
+data class LiveAudioItem(
+    val id: String,
+    val title: String,
+    val category: String,
+    val duration: String,
+    val audioUrl: String,
+    val isAsset: Boolean = false,
+    val badge: String = "خادم المسلم",
+    val author: String = "",
+    val youtubeUrl: String? = null
+)
+
 object SamirMustafaAqaidAlBalaaData {
 
     const val SCHOLAR_ID = "sheikh_samir_mustafa"
