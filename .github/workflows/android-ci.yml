@@ -357,7 +357,7 @@ jobs:
           {
             echo "RELEASE_KEYSTORE_PATH=$GITHUB_WORKSPACE/debug.keystore"
             echo "RELEASE_KEYSTORE_PASSWORD=android"
-            echo "RELEASE_KEYSTORE_ALIAS=androiddebugkey"
+            echo "RELEASE_KEY_ALIAS=androiddebugkey"
             echo "RELEASE_KEY_PASSWORD=android"
             echo "RELEASE_BUILD_ENABLED=true"
           } >> "$GITHUB_ENV"
