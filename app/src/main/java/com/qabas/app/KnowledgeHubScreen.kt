@@ -75,8 +75,6 @@ data class KnowledgeBattleQuiz(
 @Composable
 fun KnowledgeHubScreen(
     onBack: () -> Unit,
-    onStartScriptWithText: (String) -> Unit,
-    onOpenTeleprompterWithText: (String) -> Unit
 ) {
     val context = LocalContext.current
     val theme = QabasTheme.current
@@ -421,17 +419,6 @@ fun KnowledgeHubScreen(
                                         Toast.makeText(context, "تم إنجاز قراءة فائدة اليوم! +10 XP", Toast.LENGTH_SHORT).show()
                                     }
                                 },
-                                onStartScript = {
-                                    val script = """
-                                        سيناريو فائدة اليوم:
-                                        الخطاف: «تعرف الآية التي اختصرت أسرار الطمأنينة والنفسية السوية؟»
-                                        
-                                        الفائدة: قال تعالى: {أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ}. الذكر ليس مجرد كلمات باللسان، بل هو وصل القلب بمصدر النور والأمان.
-                                        
-                                        الرسالة: اجعل لسانك رطباً بذكر الله في كل أوقاتك.
-                                    """.trimIndent()
-                                    onStartScriptWithText(script)
-                                }
                             )
                         }
 
@@ -463,31 +450,6 @@ fun KnowledgeHubScreen(
                         items(filteredCards) { memoryCard ->
                             InteractiveFlipMemoryCardItem(
                                 memoryCard = memoryCard,
-                                onStartScript = {
-                                    val script = """
-                                        سيناريو مشتق من: ${memoryCard.title}
-                                        
-                                        ${memoryCard.viralReelScriptIdea}
-                                        
-                                        التفسير والمعنى الشرعي:
-                                        ${memoryCard.answerOrBackText}
-                                        
-                                        المصدر: ${memoryCard.sourceBook}
-                                    """.trimIndent()
-                                    onStartScriptWithText(script)
-                                    if (!taskScriptCreatedToday) {
-                                        taskScriptCreatedToday = true
-                                        markTaskDone("task_script_today")
-                                        PointsManager.awardCustomPoints(
-                                            context,
-                                            PointsManager.DAILY_TASK_POINTS,
-                                            "مهمة يومية: إنشاء سيناريو"
-                                        )
-                                    }
-                                },
-                                onOpenTeleprompter = {
-                                    onOpenTeleprompterWithText("${memoryCard.questionOrFrontText}\n\n${memoryCard.answerOrBackText}")
-                                },
                                 onCopy = {
                                     clipboardManager.setText(AnnotatedString("${memoryCard.title}\n${memoryCard.answerOrBackText}\nالمصدر: ${memoryCard.sourceBook}"))
                                     Toast.makeText(context, "تم نسخ الفائدة للحافظة", Toast.LENGTH_SHORT).show()
@@ -630,7 +592,7 @@ fun KnowledgeHubScreen(
                                                             PointsManager.awardCustomPoints(
                                                                 context,
                                                                 PointsManager.DAILY_TASK_POINTS,
-                                                                "مهمة يومية: إنشاء سيناريو"
+                                                                "مهمة يومية: توليد سيناريو"
                                                             )
                                                         }
                                                     }
@@ -663,25 +625,14 @@ fun KnowledgeHubScreen(
                                             Column(modifier = Modifier.padding(14.dp)) {
                                                 Text(generatedScriptOutput, color = theme.textPrimary, fontFamily = NotoSansFont, fontSize = 13.5.sp, lineHeight = 21.sp)
                                                 Spacer(modifier = Modifier.height(12.dp))
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                                ) {
-                                                    Box(modifier = Modifier.weight(1f)) {
-                                                        AppleSecondaryButton(
-                                                            text = "تسجيل بالمُلقن",
-                                                            icon = Icons.Default.Mic,
-                                                            onClick = { onOpenTeleprompterWithText(generatedScriptOutput) }
-                                                        )
+                                                ApplePrimaryButton(
+                                                    text = "نسخ السيناريو",
+                                                    icon = Icons.Default.ContentCopy,
+                                                    onClick = {
+                                                        clipboardManager.setText(AnnotatedString(generatedScriptOutput))
+                                                        Toast.makeText(context, "تم نسخ السيناريو", Toast.LENGTH_SHORT).show()
                                                     }
-                                                    Box(modifier = Modifier.weight(1f)) {
-                                                        ApplePrimaryButton(
-                                                            text = "بدء المونتاج",
-                                                            icon = Icons.Default.Movie,
-                                                            onClick = { onStartScriptWithText(generatedScriptOutput) }
-                                                        )
-                                                    }
-                                                }
+                                                )
                                             }
                                         }
                                     }
@@ -709,19 +660,6 @@ fun KnowledgeHubScreen(
                         items(podcastSnippets, key = { it.id }) { snippet ->
                             PodcastSoundbiteItem(
                                 snippet = snippet,
-                                onExtractScript = {
-                                    val script = """
-                                        سيناريو مستخرج من ${snippet.showName} - ${snippet.title}:
-                                        
-                                        الخطاف: «فائدة مركزة من حلقة ${snippet.title}»
-                                        
-                                        الفوائد الرئيسية:
-                                        • ${snippet.keyTakeaways.joinToString("\n• ")}
-                                        
-                                        المتحدث: ${snippet.speaker}
-                                    """.trimIndent()
-                                    onStartScriptWithText(script)
-                                }
                             )
                         }
                     }
@@ -989,7 +927,6 @@ fun KnowledgeHubScreen(
 fun DailySparkCard(
     isSaved: Boolean,
     onSave: () -> Unit,
-    onStartScript: () -> Unit
 ) {
     val theme = QabasTheme.current
     AppleCard(cornerRadius = 18.dp) {
@@ -1040,13 +977,6 @@ fun DailySparkCard(
                 lineHeight = 23.sp
             )
 
-            Spacer(modifier = Modifier.height(14.dp))
-
-            ApplePrimaryButton(
-                text = "تحويل إلى سيناريو فيديو",
-                icon = Icons.Default.Movie,
-                onClick = onStartScript
-            )
         }
     }
 }
@@ -1054,8 +984,6 @@ fun DailySparkCard(
 @Composable
 fun InteractiveFlipMemoryCardItem(
     memoryCard: FlipMemoryCard,
-    onStartScript: () -> Unit,
-    onOpenTeleprompter: () -> Unit,
     onCopy: () -> Unit
 ) {
     val theme = QabasTheme.current
@@ -1143,19 +1071,6 @@ fun InteractiveFlipMemoryCardItem(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Box(modifier = Modifier.weight(1f)) {
-                            AppleSecondaryButton(text = "المُلقن", onClick = onOpenTeleprompter)
-                        }
-                        Box(modifier = Modifier.weight(1f)) {
-                            ApplePrimaryButton(text = "مونتاج", onClick = onStartScript)
-                        }
-                    }
                 }
             }
         }
@@ -1165,7 +1080,6 @@ fun InteractiveFlipMemoryCardItem(
 @Composable
 fun PodcastSoundbiteItem(
     snippet: PodcastSnippet,
-    onExtractScript: () -> Unit
 ) {
     val context = LocalContext.current
     val theme = QabasTheme.current
@@ -1337,13 +1251,6 @@ fun PodcastSoundbiteItem(
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
-
-            ApplePrimaryButton(
-                text = "استخراج سيناريو فيديو",
-                icon = Icons.Default.ContentCut,
-                onClick = onExtractScript
-            )
         }
     }
 }
