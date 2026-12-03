@@ -82,7 +82,9 @@ enum class SettingsSubScreen {
     NOTIFICATION_SETTINGS,
     GITHUB_XDELTA_HUB,
     BUG_CAMERA_CONTROL,
-    ACCESSIBILITY
+    ACCESSIBILITY,
+    // v1.3.9 cleanup (D2): «عن التطبيق» شاشة فرعية هنا بدل مسار ABOUT_US.
+    ABOUT
 }
 
 data class SearchableSetting(
@@ -119,13 +121,17 @@ fun SettingsScreen(
     onLogout: () -> Unit,
     onNavigateToTasteProfile: () -> Unit = {},
     onNavigateToPremiumUpgrade: () -> Unit = {},
-    onNavigateToAboutUs: () -> Unit = {},
     onNavigateToRules: () -> Unit = {},
     onNavigateToHistory: () -> Unit = {},
     // Batch 6 Priority 3 — guest upgrade entry point. Defaults to onLogout,
     // which already returns a guest to the login screen.
     onNavigateToRegister: () -> Unit = onLogout,
-    bottomBar: @Composable () -> Unit = {}
+    bottomBar: @Composable () -> Unit = {},
+    // v1.3.9 cleanup (C1): allow opening Settings directly on a sub-screen.
+    // The AppState.PERMISSIONS_HUB route now lands here (on the permissions
+    // sub-screen) instead of rendering AppPermissionsHubScreen a second time
+    // outside Settings. Default MAIN keeps the plain SETTINGS route unchanged.
+    initialSubScreen: SettingsSubScreen = SettingsSubScreen.MAIN
 ) {
     val context = LocalContext.current
     val theme = QabasTheme.current
@@ -156,7 +162,11 @@ fun SettingsScreen(
 
     // ق104: حالة التنقل والبحث محفوظة عبر التدوير — كانت remember
     // عادياً فالتدوير داخل شاشة فرعية يعيد الرئيسية ويمسح البحث.
-    var currentSubScreen by rememberSaveable { mutableStateOf(SettingsSubScreen.MAIN) }
+    // v1.3.9 (C1): المفتاح initialSubScreen يعيد التهيئة عند دخول
+    // الإعدادات من مسار خارجي (PERMISSIONS_HUB) حتى لو أعيد استخدام
+    // التركيب نفسه؛ أما التنقل الداخلي بين الشاشات الفرعية فلا يغيّر
+    // initialSubScreen فلا يعيد التهيئة.
+    var currentSubScreen by rememberSaveable(initialSubScreen) { mutableStateOf(initialSubScreen) }
     var settingsSearchQuery by rememberSaveable { mutableStateOf("") }
 
     BackHandler(enabled = currentSubScreen != SettingsSubScreen.MAIN) {
@@ -869,7 +879,9 @@ fun SettingsScreen(
                         subtitle = "الرؤية، الإصدار، والاعتماد الشرعي",
                         icon = Icons.Default.VerifiedUser,
                         accentColor = theme.primary,
-                        onClick = onNavigateToAboutUs
+                        // v1.3.9 cleanup (D2): «عن التطبيق» شاشة فرعية هنا
+                        // بدل مسار ABOUT_US المستقل.
+                        onClick = { currentSubScreen = SettingsSubScreen.ABOUT }
                     )
                     SettingsActionCard(
                         title = "سجل التحديثات التفصيلي",
@@ -948,6 +960,20 @@ fun SettingsScreen(
             SettingsSubScreen.NOTIFICATION_SETTINGS -> {
                 NotificationSettingsScreen(
                     onBack = { currentSubScreen = SettingsSubScreen.MAIN }
+                )
+            }
+
+            // v1.3.9 cleanup (D2): «عن التطبيق» شاشة فرعية داخل الإعدادات
+            // بالنمط نفسه المبنيّ للأذونات (C1) — الرجوع يعود إلى رئيسية
+            // الإعدادات (BackHandler أعلاه: else -> MAIN). و«سجل التحديثات»
+            // من هنا يفتح عبر onNavigateToHistory نفسه فيعود إلى الإعدادات
+            // (لا إلى «عن التطبيق» — انظر AppNavigation فرع UPDATE_HISTORY).
+            // الملف AboutUsAndVersionScreen.kt نفسه لم يُمسّ.
+            SettingsSubScreen.ABOUT -> {
+                AboutUsAndVersionScreen(
+                    onBack = { currentSubScreen = SettingsSubScreen.MAIN },
+                    onNavigateToHistory = onNavigateToHistory,
+                    bottomBar = bottomBar
                 )
             }
 
