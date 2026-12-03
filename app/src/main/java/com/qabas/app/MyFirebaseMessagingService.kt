@@ -46,14 +46,6 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
     }
 
     private fun handleDataMessage(data: Map<String, String>) {
-        if (data["type"] == "developer_reply") {
-            NotificationHelper.showDeveloperReplyNotification(
-                context = applicationContext,
-                messageId = data["message_id"].orEmpty(),
-                message = data["message"].orEmpty()
-            )
-            return
-        }
         val title = data["title"] ?: "تحديث من خادم المسلم"
         val message = data["message"] ?: ""
         val shareText = data["share_text"]
