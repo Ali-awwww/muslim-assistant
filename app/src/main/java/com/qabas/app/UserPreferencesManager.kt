@@ -590,11 +590,6 @@ object UserPreferencesManager {
     fun setDataSaverMode(context: Context, enable: Boolean) {
         _dataSaverMode.value = enable
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean("data_saver_mode", enable).apply()
-        // review-r12: مفتاحا توفير البيانات (العام هنا + مفتاح ريلز) كانا
-        // مستقلين ويعِدان بالشيء نفسه بينما لا يقرأهما أي مستهلِك — الآن
-        // يكتب كل منهما الآخر فيبقيان متفقين دائماً، والمستهلِك (المزامن
-        // الصامت للأثر) يقرأ أياً منهما.
-        runCatching { ReelPreferencesManager.setDataSaver(context, enable) }
         triggerAutoSync(context)
     }
 
