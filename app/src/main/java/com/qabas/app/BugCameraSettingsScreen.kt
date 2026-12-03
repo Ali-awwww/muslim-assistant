@@ -45,28 +45,12 @@ import com.qabas.app.ui.theme.*
 @Composable
 fun BugCameraSettingsScreen(
     onBack: () -> Unit,
-    onOpenMyReports: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BackHandler { onBack() }
 
     val context = LocalContext.current
     val theme = QabasTheme.current
-    val allReports by BugReportRepository.reports.collectAsState()
-    val supabaseAuthUser by SupabaseServices.Auth.currentUser.collectAsState()
-    val cloudAuthUser by CloudServices.Auth.currentUser.collectAsState()
-    val supabaseUserId = remember(supabaseAuthUser, cloudAuthUser) {
-        SupabaseServices.Auth.getCurrentUserId()
-    }
-    val authenticatedEmail = supabaseAuthUser?.email ?: cloudAuthUser?.email
-    val myReports = remember(allReports, supabaseAuthUser, cloudAuthUser, supabaseUserId, authenticatedEmail) {
-        BugReportRepository.filterReportsForOwner(
-            source = allReports,
-            localOwnerId = UserPreferencesManager.getEffectiveUserId(context),
-            supabaseUserId = supabaseUserId,
-            authenticatedEmail = authenticatedEmail
-        )
-    }
     LaunchedEffect(Unit) {
         SpatialCameraPreferencesManager.init(context)
     }
@@ -593,53 +577,6 @@ fun BugCameraSettingsScreen(
                         }
                     }
 
-                    // 8. متابعة سجل البلاغات السريعة
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .luxuryCardStyle(shapeRadius = 16.dp, borderAlpha = 0.35f),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = qabasCardSurface())
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(38.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(PresetPrimary.copy(alpha = 0.15f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Default.BugReport, contentDescription = null, tint = PresetPrimary, modifier = Modifier.size(20.dp))
-                                }
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Column {
-                                    Text("سجل بلاغاتي ومشاكلي المسجلة", color = theme.textPrimary, fontFamily = CairoFont, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                    Text("${myReports.size} بلاغاً مسجلاً في السحابة", color = theme.textSecondary, fontFamily = CairoFont, fontSize = 10.5.sp)
-                                }
-                            }
-
-                            Button(
-                                onClick = onOpenMyReports,
-                                colors = ButtonDefaults.buttonColors(containerColor = PresetPrimary),
-                                shape = RoundedCornerShape(10.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                            ) {
-                                Icon(Icons.Default.ListAlt, contentDescription = null, tint = DeepSlate, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("فتح السجل", color = DeepSlate, fontFamily = CairoFont, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
-                            }
-                        }
-                    }
                 }
             }
         }
