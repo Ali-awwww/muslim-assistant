@@ -177,47 +177,12 @@ class MainActivity : ComponentActivity() {
                     LaunchedEffect(Unit) {
                         launch(Dispatchers.IO) {
                             runCatching {
-                                LeagueService.checkAndProcessWeeklyLeague(this@MainActivity)
                                 PointsManager.checkAndAwardDailyLogin(this@MainActivity)
                                 // 👑 التحقق السحابي الحصري من رتبة المستخدم وإشعار التهنئة فور الإقلاع
                                 AdminGuard.isDashboardAccessAllowed(this@MainActivity)
                             }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
                         }
 
-                        launch {
-                            delay(2500)
-                            var isFirstLoad = true
-                            var lastTransactionCount = 0
-                            runCatching {
-                                CloudServices.Database.observeAllTransactions().collect { transactions ->
-                                    val sharedPrefs =
-                                        getSharedPreferences("qabas_prefs", Context.MODE_PRIVATE)
-                                    val notifsEnabled =
-                                        sharedPrefs.getBoolean("dev_transaction_notifications", false)
-
-                                    if (isFirstLoad) {
-                                        lastTransactionCount = transactions.size
-                                        isFirstLoad = false
-                                    } else if (
-                                        transactions.size > lastTransactionCount && notifsEnabled
-                                    ) {
-                                        val newTx = transactions.firstOrNull()
-                                        newTx?.let { tx ->
-                                            val productId = tx["productId"] as? String ?: "Unknown"
-                                            val price = tx["priceAmount"] as? Double ?: 0.0
-                                            NotificationHelper.showNotification(
-                                                this@MainActivity,
-                                                "مبيعة جديدة! 💰",
-                                                "تم بيع $productId بقيمة $${price}"
-                                            )
-                                        }
-                                        lastTransactionCount = transactions.size
-                                    } else {
-                                        lastTransactionCount = transactions.size
-                                    }
-                                }
-                            }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
-                        }
                     }
                     AppStartupPermissionHandler(
                         // زر «مركز الأذونات الكامل» في حوار الأذونات كان
@@ -330,21 +295,6 @@ class MainActivity : ComponentActivity() {
         var isSubmitting by remember { mutableStateOf(false) }
         var attachedTelemetry by remember { mutableStateOf<PrecisionDiagnosticEngine.DiagnosticTelemetry?>(null) }
 
-        val allReports by BugReportRepository.reports.collectAsState()
-        val supabaseAuthUser by SupabaseServices.Auth.currentUser.collectAsState()
-        val cloudAuthUser by CloudServices.Auth.currentUser.collectAsState()
-        val supabaseUserId = remember(supabaseAuthUser, cloudAuthUser) {
-            SupabaseServices.Auth.getCurrentUserId()
-        }
-        val authenticatedEmail = supabaseAuthUser?.email ?: cloudAuthUser?.email
-        val myReports = remember(allReports, supabaseAuthUser, cloudAuthUser, supabaseUserId, authenticatedEmail) {
-            BugReportRepository.filterReportsForOwner(
-                source = allReports,
-                localOwnerId = UserPreferencesManager.getEffectiveUserId(context),
-                supabaseUserId = supabaseUserId,
-                authenticatedEmail = authenticatedEmail
-            )
-        }
 
         Box(modifier = Modifier.fillMaxSize().background(DeepSlate)) {
             content()
@@ -358,12 +308,6 @@ class MainActivity : ComponentActivity() {
                         screenshotFile = file
                         attachedTelemetry = null
                         showReportDialog = true
-                    },
-                    onOpenDevChat = {
-                        AppNavigator.navigateTo(AppState.REQUEST_CHAT)
-                    },
-                    onOpenMyReports = {
-                        AppNavigator.navigateTo(AppState.REQUEST_CHAT)
                     },
                     onOpenDiagnosticReport = { telemetry, bitmap, file ->
                         screenshotBitmap = bitmap
@@ -417,30 +361,6 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
 
-                                Surface(
-                                    onClick = {
-                                        AppSoundManager.playClick()
-                                        showReportDialog = false
-                                        AppNavigator.navigateTo(AppState.REQUEST_CHAT)
-                                    },
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = theme.primary.copy(alpha = 0.12f)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Icon(Icons.AutoMirrored.Filled.ListAlt, contentDescription = null, tint = theme.primary, modifier = Modifier.size(14.dp))
-                                        Text(
-                                            if (myReports.isNotEmpty()) "طلباتي (${myReports.size})" else "طلباتي السابقة",
-                                            color = theme.primary,
-                                            fontFamily = CairoFont,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
                             }
 
                             Card(
@@ -817,12 +737,9 @@ class MainActivity : ComponentActivity() {
             "prayer_times" -> AppState.PRAYER_TIMES
             "notifications" -> AppState.NOTIFICATIONS
             "quran_hub" -> AppState.MUSHAF_READER
-            "hadith_studio" -> AppState.HADITH_STUDIO
             "azkar" -> AppState.AZKAR
-            "rewards" -> AppState.REWARDS
             "downloads", "download_manager" -> AppState.DOWNLOAD_MANAGER
             "settings" -> AppState.SETTINGS
-            "request_chat", "developer_contact" -> AppState.REQUEST_CHAT
             else -> runCatching { AppState.valueOf(target.uppercase()) }.getOrNull()
         } ?: return
         AppNavigator.navigateFromNotification(appState)
@@ -1043,8 +960,6 @@ fun QabasBottomNavigation(
         listOf(
             AppleNavItem(AppState.HOME, Icons.Filled.Home, Icons.Outlined.Home, "الرئيسية"),
             AppleNavItem(AppState.HASANAT_HUB, Icons.Filled.AutoStories, Icons.Outlined.AutoStories, "المِشكاة"),
-            AppleNavItem(AppState.REELS, Icons.Filled.PlayCircle, Icons.Outlined.PlayCircle, "ريلز"),
-            AppleNavItem(AppState.VIBE_CODING, Icons.Filled.AutoAwesome, Icons.Outlined.AutoAwesome, "فايب كودينج"),
             AppleNavItem(AppState.SETTINGS, Icons.Filled.Settings, Icons.Outlined.Settings, "الإعدادات")
         )
     }
@@ -1125,20 +1040,13 @@ fun QabasBottomNavigation(
 }
 
 enum class AppState {
-    PREMIUM_UPGRADE, DATA_LOADING, ONBOARDING, LOGIN, REGISTER, FORGOT_PASSWORD,
-    DEVELOPER_DASHBOARD, DEVELOPER_KEY_STATUS_HUB, HOME, PROJECTS, INPUT, UNDERSTANDING, RESOURCES, PROCESSING, REVIEW,
-    ADVANCED_EDIT, SAVE_SHARE, API_DOCS, SETTINGS, TELEPROMPTER,
-    AUDIO_LIBRARY, AI_ASSISTANT, YOUTUBE_STUDIO, LEADERBOARD, PROFILE,
-    REQUEST_CHAT, NOTIFICATIONS, TASTE_PROFILE, REWARDS,
-        KNOWLEDGE_HUB, CONTENT_GUARD, HASANAT_HUB, MUSHAF_READER, HADITH_STUDIO, VIDEO_STYLE_CLONER,
-        PHOTO_STUDIO, STYLE_SELECTION,
-        QASAS, TRANSCRIPT_EDIT, CLIP_EXTRACTOR, SCHOLAR_BIOGRAPHIES, SCHOLAR_DETAIL,
-    AZKAR, ISLAMIC_LIBRARY, PRAYER_TIMES, STUDIO_GATEWAY, PRO_EDITOR, SOCIAL_STATS,
-    // v1.3.9 cleanup (D2): زال مسار ABOUT_US — «عن التطبيق» شاشة فرعية
+    DATA_LOADING, ONBOARDING, LOGIN, REGISTER, FORGOT_PASSWORD,
+    HOME, SETTINGS, AI_ASSISTANT, PROFILE,
+    NOTIFICATIONS, KNOWLEDGE_HUB, HASANAT_HUB, MUSHAF_READER, SCHOLAR_BIOGRAPHIES, SCHOLAR_DETAIL,
+    AZKAR, ISLAMIC_LIBRARY, PRAYER_TIMES, // v1.3.9 cleanup (D2): زال مسار ABOUT_US — «عن التطبيق» شاشة فرعية
         // داخل الإعدادات (SettingsSubScreen.ABOUT).
-        MONEY_PRINTER_TURBO, VOICE_STUDIO, MEDIA_BROWSER, HIGGSFIELD_STUDIO,
-        PERMISSIONS_HUB, REELS, RULES, AI_STUDIO_AGENT, AGENT_TEAM_CONFIG, SAVED_ITEMS,
-        DOWNLOAD_MANAGER, UPDATE_HISTORY, STUDIO_AGENT, MY_KEYS, STUDIO_LIBRARY, VIBE_CODING
+        PERMISSIONS_HUB, RULES, SAVED_ITEMS,
+        DOWNLOAD_MANAGER, UPDATE_HISTORY
 }
 
 @Immutable
@@ -1184,14 +1092,10 @@ data class ProjectState(
     val mushafInitialPage: Int? = null,
     val libraryInitialBookId: String? = null,
     val libraryInitialHadithId: String? = null,
-    val deepLinkReelId: String? = null,
-    val deepLinkCreatorId: String? = null,
-    val deepLinkCreatorName: String? = null
 )
 
 class ProjectViewModel(private val context: Context) : ViewModel() {
     private val prefs = context.getSharedPreferences("qabas_prefs", Context.MODE_PRIVATE)
-    private val projectService = ProjectService(context)
 
     private val _state = MutableStateFlow(
         ProjectState(
@@ -1216,35 +1120,13 @@ class ProjectViewModel(private val context: Context) : ViewModel() {
     val state: StateFlow<ProjectState> = _state.asStateFlow()
 
     private var prefsJob: Job? = null
-    private var dbJob: Job? = null
 
     init {
-        WorkspaceAutoSaveManager.init(context)
-        WorkspaceAutoSaveManager.startPeriodicAiAutoSave { _state.value }
-        loadProjects()
         
-        viewModelScope.launch {
-            var previousStatus: ConnectivityObserver.Status? = null
-            UserPreferencesManager.networkStatus.collect { status ->
-                if (previousStatus != status) {
-                    if (status == ConnectivityObserver.Status.Available) {
-                        if (previousStatus != null) {
-                            Toast.makeText(context, "تم استعادة الاتصال السحابي 🚀", Toast.LENGTH_SHORT).show()
-                        }
-                        projectService.syncPendingProjects()
-                        loadProjects()
-                    } else if (status == ConnectivityObserver.Status.Lost || status == ConnectivityObserver.Status.Unavailable) {
-                        Toast.makeText(context, "انقطع الاتصال.. تم تفعيل الحفظ المحلي التلقائي 📡", Toast.LENGTH_SHORT).show()
-                    }
-                }
-                previousStatus = status
-            }
-        }
     }
 
     fun updateState(update: ProjectState.() -> ProjectState) {
         _state.value = _state.value.update()
-        WorkspaceAutoSaveManager.scheduleAiStudioSave(_state.value)
         prefsJob?.cancel()
         prefsJob = viewModelScope.launch {
             delay(350)
@@ -1264,143 +1146,15 @@ class ProjectViewModel(private val context: Context) : ViewModel() {
                     .apply()
             }
         }
-        scheduleSaveProjectToDb()
     }
 
-    private fun scheduleSaveProjectToDb() {
-        dbJob?.cancel()
-        dbJob = viewModelScope.launch {
-            delay(600)
-            saveProjectToDb()
-        }
-    }
 
-    private suspend fun saveProjectToDb() {
-        val s = _state.value
-        val id = s.currentProjectId ?: return
-        withContext(Dispatchers.IO) {
-            val status = when (s.appState) {
-                AppState.SAVE_SHARE -> Translator.tr("مدفوع")
-                else -> Translator.tr("مسودة")
-            }
-            projectService.saveProject(
-                ProjectService.Project(
-                    id = id,
-                    title = s.projectTitle,
-                    idea = s.inputText,
-                    analysis = "",
-                    resources = s.mediaResources.size.toString(),
-                    settings = "${s.selectedRatio}, ${s.videoDuration}, ${s.editingStyle}, ${s.selectedTemplate}",
-                    script = s.libraryScenes.size.toString(),
-                    finalVideoPath = s.finalVideoPath,
-                    cost = 0.0,
-                    createdAt = System.currentTimeMillis(),
-                    updatedAt = System.currentTimeMillis(),
-                    status = status,
-                    lastScreen = s.appState.name,
-                    workspaceJson = ProjectWorkspaceCodec.encode(s)
-                )
-            )
-        }
-        loadProjects()
-    }
 
-    fun createProject(initialText: String = "") {
-        updateState {
-            copy(
-                currentProjectId = java.util.UUID.randomUUID().toString(),
-                projectTitle = Translator.tr("مشروع ") + (1000..9999).random(),
-                inputText = initialText,
-                mediaResources = emptyList(),
-                libraryScenes = emptyList(),
-                finalVideoPath = "",
-                appState = AppState.INPUT
-            )
-        }
-    }
 
-    fun openProject(project: ProjectService.Project) {
-        updateState {
-            val restored = ProjectWorkspaceCodec.decode(project.workspaceJson)
-            if (restored != null) {
-                restored.applyTo(this).copy(
-                    currentProjectId = project.id,
-                    projectTitle = project.title.ifBlank { restored.projectTitle },
-                    inputText = restored.inputText.ifBlank { project.idea },
-                    finalVideoPath = restored.finalVideoPath.ifBlank { project.finalVideoPath }
-                )
-            } else {
-                copy(
-                    currentProjectId = project.id,
-                    projectTitle = project.title,
-                    inputText = project.idea,
-                    finalVideoPath = project.finalVideoPath,
-                    appState = try {
-                        AppState.valueOf(project.lastScreen)
-                    } catch (_: Exception) {
-                        AppState.INPUT
-                    }
-                )
-            }
-        }
-    }
 
-    fun deleteProject(id: String) {
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                projectService.deleteProject(id)
-            }
-            loadProjects()
-        }
-    }
 
-    fun loadProjects() {
-        viewModelScope.launch {
-            val list = withContext(Dispatchers.IO) {
-                projectService.getAllProjects(syncCloud = true)
-            }
-            _state.value = _state.value.copy(projects = list)
-        }
-    }
 
-    suspend fun loadProjectsSuspend() {
-        val list = withContext(Dispatchers.IO) {
-                projectService.getAllProjects(syncCloud = true)
-        }
-        _state.value = _state.value.copy(projects = list)
-    }
 
-    fun restoreWorkspaceDraft() {
-        viewModelScope.launch {
-            val draft = WorkspaceAutoSaveManager.getAiDraft()
-            if (draft != null) {
-                val restored = WorkspaceAutoSaveManager.deserializeAiState(draft.stateJson)
-                if (restored != null) {
-                    _state.value = _state.value.copy(
-                        selectedRatio = restored.selectedRatio,
-                        inputText = restored.inputText,
-                        contentType = restored.contentType,
-                        contentTone = restored.contentTone,
-                        targetPlatform = restored.targetPlatform,
-                        projectTitle = restored.projectTitle,
-                        currentProjectId = restored.currentProjectId,
-                        videoDuration = restored.videoDuration,
-                        editingStyle = restored.editingStyle,
-                        voiceOver = restored.voiceOver,
-                        musicVibe = restored.musicVibe,
-                        styleDescription = restored.styleDescription,
-                        selectedTemplate = restored.selectedTemplate,
-                        videoQuality = restored.videoQuality,
-                        ambientSound = restored.ambientSound,
-                        finalVideoPath = restored.finalVideoPath,
-                        libraryScenes = restored.scenes,
-                        mediaResources = restored.mediaResources,
-                        appState = if (restored.scenes.isNotEmpty()) AppState.REVIEW else restored.appState
-                    )
-                }
-            }
-        }
-    }
 
 }
 
