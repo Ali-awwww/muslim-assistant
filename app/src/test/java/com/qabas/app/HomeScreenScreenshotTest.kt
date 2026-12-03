@@ -16,7 +16,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Captures the real HomeScreen composable in the valid empty-recent-projects state.
+ * Captures the real HomeScreen composable (v1.4.0: the screen takes no
+ * project params any more — no recent projects, no new-project entry).
  * This avoids MainActivity's live auth-navigation bootstrap, which requires Supabase
  * session settings unavailable to Robolectric.
  */
@@ -30,7 +31,7 @@ class HomeScreenScreenshotTest {
 
     @Ignore("Full HomeScreen composition currently throws IllegalStateException under Robolectric; keep this screenshot test disabled until its missing runtime dependency is isolated.")
     @Test
-    fun captureHomeScreenEmptyRecentProjects() {
+    fun captureHomeScreen() {
         val context = RuntimeEnvironment.getApplication()
         AppServices.appContext = context
         HomeScreenStyleManager.setStyle(context, HomeScreenStyle.CLASSIC_STUDIO)
@@ -39,18 +40,7 @@ class HomeScreenScreenshotTest {
             composeRule.setContent {
                 MyApplicationTheme {
                     HomeScreen(
-                        recentProjects = emptyList(),
-                        onNewProject = { initialText ->
-                            AppNavigator.navigateToInputWithText(initialText.orEmpty())
-                        },
-                        onViewProjects = { AppNavigator.navigateTo(AppState.PROJECTS) },
                         onViewSettings = { AppNavigator.navigateTo(AppState.SETTINGS) },
-                        onOpenProject = { project ->
-                            val destination = runCatching {
-                                AppState.valueOf(project.lastScreen)
-                            }.getOrDefault(AppState.INPUT)
-                            AppNavigator.navigateTo(destination)
-                        },
                         bottomBar = {
                             QabasBottomNavigation(
                                 currentRoute = AppState.HOME,
