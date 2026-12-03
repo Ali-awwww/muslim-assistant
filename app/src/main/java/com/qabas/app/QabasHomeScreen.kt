@@ -41,53 +41,24 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
-    recentProjects: List<ProjectService.Project>,
-    onNewProject: (String?) -> Unit,
-    onNewProjectWithAudio: (String?, String?) -> Unit = { text, _ -> onNewProject(text) },
-    onViewProjects: () -> Unit,
     onViewSettings: () -> Unit,
     onViewProfile: () -> Unit = {},
     onViewNotifications: () -> Unit = {},
-    onOpenProject: (ProjectService.Project) -> Unit,
-    onViewApiDocs: () -> Unit = {},
-    onTeleprompter: () -> Unit = {},
-    onAudioLibrary: () -> Unit = {},
     onAiAssistant: () -> Unit = {},
-    onYouTubeStudio: () -> Unit = {},
-    onDeveloperDashboard: () -> Unit = {},
-    onLeaderboard: () -> Unit = {},
-    onNavigateToTasteProfile: () -> Unit = {},
-    onStudioGateway: () -> Unit = {},
-    onPremiumUpgrade: () -> Unit = {},
-    onRewards: () -> Unit = {},
     onKnowledgeHub: () -> Unit = {},
-    onContentGuard: () -> Unit = {},
     onMishkatHub: () -> Unit = {},
-    onHadithStudio: () -> Unit = {},
-    onVideoStyleCloner: () -> Unit = {},
-    onPhotoStudio: () -> Unit = {},
-    onStyleSelection: () -> Unit = {},
     onIslamicLibrary: () -> Unit = {},
     onAzkar: () -> Unit = {},
     onPrayerTimes: () -> Unit = {},
     onScholarBiographies: () -> Unit = {},
-    onProEditor: () -> Unit = {},
-    onMoneyPrinterTurbo: () -> Unit = {},
-    onVoiceStudio: () -> Unit = {},
-    onMediaBrowser: () -> Unit = {},
-    onReels: () -> Unit = {},
-    onRestoreWorkspaceDraft: (() -> Unit)? = null,
     onRules: () -> Unit = {},
-    onAiStudioAgent: () -> Unit = {},
     onViewDownloads: () -> Unit = {},
     // وجهات نتائج البحث العام — الافتراضي يفتح قسم كل نتيجة.
     // (الدفعة 5 — الجزء C: تُمرَّر دوال حقيقية من AppNavigation؛ واجهة
     // البحث العام نفسها من الدفعة 3، فتُمرَّر هنا إلى HomeGlobalSearch.)
     onOpenQuranVerse: (Int, Int) -> Unit = { _, _ -> onMishkatHub() },
-    onOpenHadith: (String) -> Unit = { onHadithStudio() },
+    onOpenHadith: (String) -> Unit = { onIslamicLibrary() },
     onOpenLibraryBook: (String) -> Unit = { onIslamicLibrary() },
-    onOpenReel: (String) -> Unit = { onReels() },
-    onOpenCreator: (String, String) -> Unit = { _, _ -> onReels() },
     // فتح قارئ المصحف عند موضع محدد (سورة، آية، صفحة) — الدفعة 5 الجزء C.
     onOpenMushaf: (Int, Int, Int?) -> Unit = { _, _, _ -> onMishkatHub() },
     // ق103: فتح قارئ المصحف من الدرج بلا موضع — يستأنف آخر قراءة.
@@ -97,50 +68,21 @@ fun HomeScreen(
     val homeStyle = HomeScreenStyleManager.currentStyle.collectAsState().value
     if (homeStyle == HomeScreenStyle.SPATIAL_CYBER_HUD) {
         SpatialCommandHomeScreen(
-            recentProjects = recentProjects,
-            onNewProject = onNewProject,
-            onNewProjectWithAudio = onNewProjectWithAudio,
-            onViewProjects = onViewProjects,
             onViewSettings = onViewSettings,
             onViewProfile = onViewProfile,
             onViewNotifications = onViewNotifications,
-            onOpenProject = onOpenProject,
-            onViewApiDocs = onViewApiDocs,
-            onTeleprompter = onTeleprompter,
-            onAudioLibrary = onAudioLibrary,
             onAiAssistant = onAiAssistant,
-            onYouTubeStudio = onYouTubeStudio,
-            onDeveloperDashboard = onDeveloperDashboard,
-            onLeaderboard = onLeaderboard,
-            onNavigateToTasteProfile = onNavigateToTasteProfile,
-            onStudioGateway = onStudioGateway,
-            onPremiumUpgrade = onPremiumUpgrade,
-            onRewards = onRewards,
             onKnowledgeHub = onKnowledgeHub,
-            onContentGuard = onContentGuard,
             onMishkatHub = onMishkatHub,
-            onHadithStudio = onHadithStudio,
-            onVideoStyleCloner = onVideoStyleCloner,
-            onPhotoStudio = onPhotoStudio,
-            onStyleSelection = onStyleSelection,
             onIslamicLibrary = onIslamicLibrary,
             onAzkar = onAzkar,
             onPrayerTimes = onPrayerTimes,
             onScholarBiographies = onScholarBiographies,
-            onProEditor = onProEditor,
-            onMoneyPrinterTurbo = onMoneyPrinterTurbo,
-            onVoiceStudio = onVoiceStudio,
-            onMediaBrowser = onMediaBrowser,
-            onReels = onReels,
-            onRestoreWorkspaceDraft = onRestoreWorkspaceDraft,
             onRules = onRules,
-            onAiStudioAgent = onAiStudioAgent,
             onViewDownloads = onViewDownloads,
             onOpenQuranVerse = onOpenQuranVerse,
             onOpenHadith = onOpenHadith,
             onOpenLibraryBook = onOpenLibraryBook,
-            onOpenReel = onOpenReel,
-            onOpenCreator = onOpenCreator,
             onOpenMushaf = onOpenMushaf,
             onMushafReader = onMushafReader,
             bottomBar = bottomBar
@@ -152,21 +94,13 @@ fun HomeScreen(
     val context = LocalContext.current
     val authState by SupabaseRepository.getInstance().authState.collectAsState()
     val verifiedRole by SupabaseServices.Auth.verifiedRole.collectAsState()
-    val isAdmin = remember(authState, verifiedRole) {
-        SupabaseServices.Auth.isAdminRole(verifiedRole) ||
-            CloudServices.isOwnerAccount(SupabaseServices.Auth.getCurrentUserEmail())
-    }
     // ق103: الضيف يصل الرئيسية (is_guest في qabas_prefs — نفس مفتاح
     // AppNavigation) فشارة الدرج يجب ألا تدعي له حساباً نشطاً.
     val isGuest = remember(authState) {
         context.getSharedPreferences("qabas_prefs", Context.MODE_PRIVATE)
             .getBoolean("is_guest", false)
     }
-    val isDeveloper = remember(authState, verifiedRole) {
-        AdminGuard.isDashboardAccessAllowed(context)
-    }
     val networkStatus by UserPreferencesManager.networkStatus.collectAsState()
-    val autoSaveStatus by WorkspaceAutoSaveManager.status.collectAsState()
     val scope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
 
@@ -179,33 +113,10 @@ fun HomeScreen(
     var showPlaylistSheet by remember { mutableStateOf(false) }
     var showExitDialog by remember { mutableStateOf(false) }
 
-    var quickPromptText by remember { mutableStateOf("") }
-    var isRecordingVoice by remember { mutableStateOf(false) }
-    val recorderHelper = remember { AudioRecorderHelper(context) }
 
-    // يبدأ المنتج من مساحة المسلم، مع إبقاء الاستوديو والمشاريع والذكاء الاصطناعي متاحة من التبويبات.
+    // يبدأ المنتج من مساحة المسلم.
     var selectedSector by remember { mutableIntStateOf(1) }
     val activeAiEngine by AiModelLatencyRouter.activeEngine.collectAsState()
-
-    val micPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
-        if (isGranted) {
-            val ok = recorderHelper.startRecording()
-            if (ok) {
-                isRecordingVoice = true
-                Toast.makeText(context, Translator.tr("بدأ التسجيل... تحدث بفكرتك الدعوية"), Toast.LENGTH_SHORT).show()
-            } else {
-                Toast.makeText(context, Translator.tr("تعذر بدء الميكروفون"), Toast.LENGTH_SHORT).show()
-            }
-        } else {
-            Toast.makeText(context, Translator.tr("يلزم السماح بالميكروفون للتسجيل الصوتي"), Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    DisposableEffect(Unit) {
-        onDispose { recorderHelper.release() }
-    }
 
     BackHandler(enabled = true) {
         if (drawerState.isOpen) {
@@ -225,91 +136,6 @@ fun HomeScreen(
         )
     }
 
-    val promotionCelebration by RolePromotionNotifier.celebrationEvent.collectAsState()
-    if (promotionCelebration != null) {
-        val celebration = promotionCelebration!!
-        AlertDialog(
-            onDismissRequest = { RolePromotionNotifier.dismissCelebration() },
-            containerColor = theme.cardSurface,
-            shape = RoundedCornerShape(20.dp),
-            icon = {
-                Surface(
-                    shape = CircleShape,
-                    color = theme.primary.copy(alpha = 0.14f)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Verified,
-                        contentDescription = null,
-                        tint = theme.primary,
-                        modifier = Modifier
-                            .padding(12.dp)
-                            .size(32.dp)
-                    )
-                }
-            },
-            title = {
-                Text(
-                    text = "مبارك! تم تفعيل رتبة المطور",
-                    fontFamily = CairoFont,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
-                    color = theme.textPrimary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            },
-            text = {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = celebration.message,
-                        fontFamily = NotoSansFont,
-                        fontSize = 13.5.sp,
-                        color = theme.textSecondary,
-                        textAlign = TextAlign.Center,
-                        lineHeight = 20.sp
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = theme.secondarySurface
-                    ) {
-                        Text(
-                            text = "الرتبة السحابية: ${celebration.roleTitle}",
-                            fontFamily = CairoFont,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.sp,
-                            color = theme.primary,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        RolePromotionNotifier.dismissCelebration()
-                        onDeveloperDashboard()
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = theme.primary,
-                        contentColor = theme.onPrimary
-                    ),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text("فتح لوحة المطور", fontFamily = CairoFont, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { RolePromotionNotifier.dismissCelebration() }) {
-                    Text("إغلاق", color = theme.textSecondary, fontFamily = CairoFont)
-                }
-            }
-        )
-    }
-
     ModalNavigationDrawer(
         drawerState = drawerState,
         gesturesEnabled = true,
@@ -320,7 +146,6 @@ fun HomeScreen(
                 modifier = Modifier.widthIn(max = 330.dp)
             ) {
                 QabasNavigationDrawerContent(
-                    isAdmin = isAdmin,
                     isGuest = isGuest,
                     isDrawerOpen = drawerState.isOpen,
                     onCloseDrawer = { scope.launch { drawerState.close() } },
@@ -330,34 +155,16 @@ fun HomeScreen(
                             action()
                         }
                     },
-                    onStudioGateway = onStudioGateway,
-                    onReels = onReels,
-                    onProEditor = onProEditor,
-                    onMoneyPrinterTurbo = onMoneyPrinterTurbo,
-                    onVoiceStudio = onVoiceStudio,
-                    onPhotoStudio = onPhotoStudio,
-                    onTeleprompter = onTeleprompter,
-                    onVideoStyleCloner = onVideoStyleCloner,
-                    onYouTubeStudio = onYouTubeStudio,
-                    onViewProjects = onViewProjects,
                     onMishkatHub = onMishkatHub,
                     onMushafReader = onMushafReader,
                     onIslamicLibrary = onIslamicLibrary,
                     onAzkar = onAzkar,
                     onScholarBiographies = onScholarBiographies,
                     onPrayerTimes = onPrayerTimes,
-                    onAudioLibrary = onAudioLibrary,
                     onAiAssistant = onAiAssistant,
-                    onContentGuard = onContentGuard,
-                    onLeaderboard = onLeaderboard,
-                    onNavigateToTasteProfile = onNavigateToTasteProfile,
-                    onPremiumUpgrade = onPremiumUpgrade,
                     onViewProfile = onViewProfile,
                     onViewSettings = onViewSettings,
-                    onViewApiDocs = onViewApiDocs,
-                    onDeveloperDashboard = onDeveloperDashboard,
                     onNavigateToRules = onRules,
-                    onAiStudioAgent = onAiStudioAgent,
                     onViewDownloads = onViewDownloads
                 )
             }
@@ -505,12 +312,12 @@ fun HomeScreen(
                                 // كانت تفتح توثيق API لغير المطوّر — وجهة لا
                                 // علاقة لها بالمحرك. الآن تفتح مساعد الذكاء
                                 // (الواجهة الأمامية للمحرك نفسه).
-                                onClick = { if (isAdmin) onDeveloperDashboard() else onAiAssistant() },
+                                onClick = onAiAssistant,
                                 modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(
-                                    imageVector = if (isAdmin) Icons.Default.Terminal else Icons.Default.AutoAwesome,
-                                    contentDescription = if (isAdmin) "لوحة المطور" else "محرك الذكاء: $activeAiEngine",
+                                    imageVector = Icons.Default.AutoAwesome,
+                                    contentDescription = "محرك الذكاء: $activeAiEngine",
                                     tint = if (activeAiEngine == "Groq") theme.success else theme.primary,
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -522,7 +329,7 @@ fun HomeScreen(
                                     .size(48.dp)
                                     .testTag("home_topbar_downloads_button")
                             ) {
-                                Icon(Icons.Default.CloudDownload, contentDescription = "مركز التنزيلات", tint = theme.accent, modifier = Modifier.size(20.dp))
+                                Icon(Icons.Default.CloudDownload, contentDescription = "تحديثات التطبيق", tint = theme.accent, modifier = Modifier.size(20.dp))
                             }
 
                             IconButton(
@@ -579,10 +386,7 @@ fun HomeScreen(
             ) {
                 Spacer(modifier = Modifier.height(2.dp))
 
-                QabasSmartTipsBar(
-                    isDeveloper = isDeveloper,
-                    onNavigateToDeveloperDashboard = onDeveloperDashboard
-                )
+                QabasSmartTipsBar()
 
                 // بطاقة اليوم + أكمل من حيث توقفت + بحث عام (الدفعة 3).
                 val todayState = rememberHomeTodayState()
@@ -595,8 +399,6 @@ fun HomeScreen(
                 )
                 HomeContinueRow(
                     state = todayState,
-                    recentProjects = recentProjects,
-                    onOpenProject = onOpenProject,
                     onOpenMishkatHub = onMishkatHub,
                     onOpenAzkar = onAzkar,
                     onOpenMushaf = onOpenMushaf,
@@ -606,8 +408,6 @@ fun HomeScreen(
                     onOpenQuranVerse = onOpenQuranVerse,
                     onOpenHadith = onOpenHadith,
                     onOpenLibraryBook = onOpenLibraryBook,
-                    onOpenReel = onOpenReel,
-                    onOpenCreator = onOpenCreator,
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
 
@@ -638,111 +438,6 @@ fun HomeScreen(
                                     fontSize = 13.5.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Surface(
-                                color = theme.primary.copy(alpha = 0.12f),
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Text(
-                                    text = "نواة الإنتاج",
-                                    color = theme.primary,
-                                    fontFamily = CairoFont,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 10.sp,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
-                            }
-                        }
-
-                        // Quick Prompt & Voice Bar
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(theme.secondarySurface.copy(alpha = 0.55f))
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            OutlinedTextField(
-                                value = quickPromptText,
-                                onValueChange = { quickPromptText = it },
-                                placeholder = {
-                                    Text(
-                                        text = if (isRecordingVoice) "جاري الاستماع لصوتك..." else "اكتب فكرة مقطعك، أو آية، أو سيناريو...",
-                                        color = theme.textSecondary,
-                                        fontFamily = CairoFont,
-                                        fontSize = 12.5.sp
-                                    )
-                                },
-                                modifier = Modifier.weight(1f),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = Color.Transparent,
-                                    unfocusedBorderColor = Color.Transparent,
-                                    focusedTextColor = theme.textPrimary,
-                                    unfocusedTextColor = theme.textPrimary,
-                                    cursorColor = theme.primary
-                                ),
-                                singleLine = true
-                            )
-
-                            IconButton(
-                                onClick = {
-                                    if (isRecordingVoice) {
-                                        isRecordingVoice = false
-                                        scope.launch {
-                                            val path = recorderHelper.stopRecording()
-                                            if (path != null) {
-                                                Toast.makeText(context, "تم حفظ التسجيل! جاري بدء المشروع...", Toast.LENGTH_SHORT).show()
-                                                quickPromptText = ""
-                                                onNewProjectWithAudio(null, path.absolutePath)
-                                            }
-                                        }
-                                    } else {
-                                        micPermissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
-                                    }
-                                },
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(if (isRecordingVoice) theme.destructive.copy(alpha = 0.16f) else theme.cardSurface),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = if (isRecordingVoice) Icons.Default.Stop else Icons.Default.Mic,
-                                        contentDescription = "تسجيل صوتي",
-                                        tint = if (isRecordingVoice) theme.destructive else theme.primary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-
-                            Button(
-                                onClick = {
-                                    if (isRecordingVoice) {
-                                        Toast.makeText(context, "أوقف التسجيل أولاً قبل بدء المشروع", Toast.LENGTH_SHORT).show()
-                                    } else {
-                                        val prompt = quickPromptText.ifBlank { null }
-                                        quickPromptText = ""
-                                        onNewProject(prompt)
-                                    }
-                                },
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = theme.primary,
-                                    contentColor = theme.onPrimary
-                                ),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                                modifier = Modifier.heightIn(min = 44.dp)
-                            ) {
-                                Text(
-                                    text = "انطلق",
-                                    fontFamily = CairoFont,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp
                                 )
                             }
                         }
@@ -780,51 +475,6 @@ fun HomeScreen(
                     }
                 }
 
-                // Workspace Draft Recovery Banner
-                if (autoSaveStatus.hasRecoverableDraft && onRestoreWorkspaceDraft != null) {
-                    AppleCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(theme.primary.copy(alpha = 0.14f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Default.Restore, contentDescription = null, tint = theme.primary, modifier = Modifier.size(19.dp))
-                                }
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Column {
-                                    Text("مسودة محفوظة في ذاكرة العمل", color = theme.textPrimary, fontFamily = CairoFont, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                    Text(autoSaveStatus.draftSnippet.ifBlank { "استعد تعديلات الفيديو السابقة" }, color = theme.textSecondary, fontFamily = NotoSansFont, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                TextButton(onClick = { onRestoreWorkspaceDraft() }) {
-                                    Text("استعادة", color = theme.primary, fontFamily = CairoFont, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                }
-                                IconButton(
-                                    onClick = { scope.launch { WorkspaceAutoSaveManager.clearAiDraft() } },
-                                    modifier = Modifier.size(48.dp)
-                                ) {
-                                    Icon(Icons.Default.Close, contentDescription = "تجاهل", tint = theme.textSecondary, modifier = Modifier.size(16.dp))
-                                }
-                            }
-                        }
-                    }
-                }
-
                 // Sector Tabs Bar
                 Surface(
                     shape = RoundedCornerShape(14.dp),
@@ -847,26 +497,11 @@ fun HomeScreen(
                             onClick = { selectedSector = 1 }
                         )
                         SpatialSectorTabButton(
-                            title = "الاستوديوهات",
-                            icon = Icons.Default.VideoLibrary,
-                            isSelected = selectedSector == 0,
-                            modifier = Modifier.weight(1f),
-                            onClick = { selectedSector = 0 }
-                        )
-                        SpatialSectorTabButton(
                             title = "أدوات الذكاء",
                             icon = Icons.Default.Psychology,
                             isSelected = selectedSector == 2,
                             modifier = Modifier.weight(1f),
                             onClick = { selectedSector = 2 }
-                        )
-                        SpatialSectorTabButton(
-                            title = "المشاريع",
-                            icon = Icons.Default.Folder,
-                            isSelected = selectedSector == 3,
-                            badgeCount = recentProjects.size,
-                            modifier = Modifier.weight(1f),
-                            onClick = { selectedSector = 3 }
                         )
                     }
                 }
@@ -878,111 +513,8 @@ fun HomeScreen(
                         .padding(horizontal = 16.dp)
                 ) {
                     when (selectedSector) {
-                        0 -> {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                SpatialHudCard(
-                                    title = "استوديو الوكيل الذكي",
-                                    subtitle = "بيئة تطوير قائمة على إعطاء الأوامر باللغة الطبيعية",
-                                    badge = "AI Studio",
-                                    badgeColor = Color(0xFF0A84FF),
-                                    icon = Icons.Default.SmartToy,
-                                    accentColor = Color(0xFF0A84FF),
-                                    onClick = onAiStudioAgent
-                                )
-                                SpatialHudCard(
-                                    title = "مركز الإنتاج المتكامل",
-                                    subtitle = "البوابة المركزية ومسارات الإنتاج الذكية",
-                                    badge = "الرئيسي",
-                                    badgeColor = theme.primary,
-                                    icon = Icons.Default.AutoAwesome,
-                                    accentColor = theme.primary,
-                                    onClick = onStudioGateway
-                                )
-                                SpatialHudCard(
-                                    title = "المحرر اليدوي الاحترافي",
-                                    subtitle = "تايم لاين، مسارات، ومونتاج دقيق",
-                                    badge = "Pro",
-                                    badgeColor = Color(0xFF32ADE6),
-                                    icon = Icons.Default.MovieFilter,
-                                    accentColor = Color(0xFF32ADE6),
-                                    onClick = onProEditor
-                                )
-                                SpatialHudCard(
-                                    title = "مصنع الريلز المؤتمت",
-                                    subtitle = "أتمتة إنتاج ريلز وشورتس 9:16 بالتعليق العصبي",
-                                    badge = "Turbo",
-                                    badgeColor = Color(0xFF06B6D4),
-                                    icon = Icons.Default.Bolt,
-                                    accentColor = Color(0xFF06B6D4),
-                                    onClick = onMoneyPrinterTurbo
-                                )
-                                SpatialHudCard(
-                                    title = "استوديو الأنماط الصوتية والدبلجة",
-                                    subtitle = "أنماط Edge-Neural ودبلجة ذكية للمقاطع",
-                                    badge = "Voice",
-                                    badgeColor = Color(0xFFAF52DE),
-                                    icon = Icons.Default.GraphicEq,
-                                    accentColor = Color(0xFFAF52DE),
-                                    onClick = onVoiceStudio
-                                )
-                                SpatialHudCard(
-                                    title = "استوديو الصور والمصغرات",
-                                    subtitle = "تصميم بوسترات وأغلفة بدقة 4K",
-                                    badge = "صور",
-                                    badgeColor = Color(0xFFFF9500),
-                                    icon = Icons.Default.Image,
-                                    accentColor = Color(0xFFFF9500),
-                                    onClick = onPhotoStudio
-                                )
-                                SpatialHudCard(
-                                    title = "ملقن الكاميرا الذكي",
-                                    subtitle = "تسجيل الفيديو مع قراءة النصوص والتحكم بالسرعة",
-                                    badge = "ملقن",
-                                    badgeColor = theme.success,
-                                    icon = Icons.Default.Videocam,
-                                    accentColor = theme.success,
-                                    onClick = onTeleprompter
-                                )
-                                SpatialHudCard(
-                                    title = "مستنسخ الأنماط البصرية",
-                                    subtitle = "استخلاص الألوان والحركة والإيقاع من أي مقطع",
-                                    badge = "أنماط",
-                                    badgeColor = Color(0xFF5856D6),
-                                    icon = Icons.Default.Style,
-                                    accentColor = Color(0xFF5856D6),
-                                    onClick = onVideoStyleCloner
-                                )
-                                SpatialHudCard(
-                                    title = "استوديو يوتيوب والشورتس",
-                                    subtitle = "اقتطاع الصمت وتوليد الفصول وعناوين البحث",
-                                    badge = "YouTube",
-                                    badgeColor = Color(0xFFFF3B30),
-                                    icon = Icons.Default.SmartDisplay,
-                                    accentColor = Color(0xFFFF3B30),
-                                    onClick = onYouTubeStudio
-                                )
-                                SpatialHudCard(
-                                    title = "مكتبة الأنماط السينمائية",
-                                    subtitle = "اختيار وتخصيص نمط المونتاج والهوية البصرية",
-                                    badge = "المكتبة",
-                                    badgeColor = Color(0xFF06B6D4),
-                                    icon = Icons.Default.Palette,
-                                    accentColor = Color(0xFF06B6D4),
-                                    onClick = onStyleSelection
-                                )
-                            }
-                        }
                         1 -> {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                SpatialHudCard(
-                                    title = "استوديو الحديث الشريف",
-                                    subtitle = "صحيح البخاري ومسلم وبطاقات 4K مع التخريج المعتمد",
-                                    badge = "الأحاديث",
-                                    badgeColor = theme.primary,
-                                    icon = Icons.Default.AutoStories,
-                                    accentColor = theme.primary,
-                                    onClick = onHadithStudio
-                                )
                                 SpatialHudCard(
                                     title = "الأذكار وحصن المسلم",
                                     subtitle = "أذكار الصباح والمساء وعداد التسبيح وسجل الحسنات",
@@ -1041,148 +573,7 @@ fun HomeScreen(
                                     accentColor = theme.primary,
                                     onClick = onAiAssistant
                                 )
-                                SpatialHudCard(
-                                    title = "حارس المحتوى الشرعي",
-                                    subtitle = "تدقيق ومراجعة شرعية وأخلاقية لضمان سلامة المحتوى",
-                                    badge = "تدقيق",
-                                    badgeColor = theme.success,
-                                    icon = Icons.Default.Shield,
-                                    accentColor = theme.success,
-                                    onClick = onContentGuard
-                                )
-                                SpatialHudCard(
-                                    title = "مكتبة الصوتيات والتلاوات",
-                                    subtitle = "أصوات طبيعية وخلفيات مؤثرة وتلاوات خاشعة",
-                                    badge = "صوتيات",
-                                    badgeColor = Color(0xFFFF2D55),
-                                    icon = Icons.Default.GraphicEq,
-                                    accentColor = Color(0xFFFF2D55),
-                                    onClick = onAudioLibrary
-                                )
-                                SpatialHudCard(
-                                    title = "الذوق الفني والأسلوب",
-                                    subtitle = "تخصيص الهوية البصرية ونمطك المفضل في المونتاج",
-                                    badge = "الذوق",
-                                    badgeColor = Color(0xFF5856D6),
-                                    icon = Icons.Default.Tune,
-                                    accentColor = Color(0xFF5856D6),
-                                    onClick = onNavigateToTasteProfile
-                                )
-                                SpatialHudCard(
-                                    title = "لوحة الشرف وميدان الحسنات",
-                                    subtitle = "رصيد النقاط والتنافس المبارك في نشر الخير والأثر",
-                                    badge = "الترتيب",
-                                    badgeColor = Color(0xFFFF9500),
-                                    icon = Icons.Default.EmojiEvents,
-                                    accentColor = Color(0xFFFF9500),
-                                    onClick = onLeaderboard
-                                )
-                                SpatialHudCard(
-                                    title = "سوق الجوائز والمكافآت",
-                                    subtitle = "استبدال نقاط الحسنات بمكافآت وتوسعات إنتاج",
-                                    badge = "المكافآت",
-                                    badgeColor = Color(0xFF14B8A6),
-                                    icon = Icons.Default.CardGiftcard,
-                                    accentColor = Color(0xFF14B8A6),
-                                    onClick = onRewards
-                                )
-                                SpatialHudCard(
-                                    title = "ترقية الحساب المميز VIP",
-                                    subtitle = "تصدير فائق الدقة 4K وخوادم سريعة وميزات حصرية",
-                                    badge = "VIP",
-                                    badgeColor = theme.primary,
-                                    icon = Icons.Default.WorkspacePremium,
-                                    accentColor = theme.primary,
-                                    onClick = onPremiumUpgrade
-                                )
-                                SpatialHudCard(
-                                    title = "توثيق الواجهات البرمجية",
-                                    subtitle = "دليل الربط البرمجي للمطورين والمنصات الخارجية",
-                                    badge = "API",
-                                    badgeColor = Color(0xFF32ADE6),
-                                    icon = Icons.Default.Code,
-                                    accentColor = Color(0xFF32ADE6),
-                                    onClick = onViewApiDocs
-                                )
                             }
-                        }
-                        3 -> {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                if (recentProjects.isNotEmpty()) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = "مشاريعك المحفوظة (${recentProjects.size})",
-                                            color = theme.textPrimary,
-                                            fontFamily = CairoFont,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 14.sp
-                                        )
-                                        TextButton(onClick = onViewProjects) {
-                                            Text("عرض الكل", color = theme.primary, fontFamily = CairoFont, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                                        }
-                                    }
-
-                                    recentProjects.take(6).forEach { project ->
-                                        SpatialProjectItem(
-                                            project = project,
-                                            onClick = { onOpenProject(project) }
-                                        )
-                                    }
-                                } else {
-                                    SpatialEmptyProjects(onNewProject = { onNewProject(null) })
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Developer Command Card (For Admins Only)
-                if (isAdmin) {
-                    AppleCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                        onClick = onDeveloperDashboard
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(theme.destructive),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Default.Terminal, contentDescription = null, tint = theme.onPrimary, modifier = Modifier.size(20.dp))
-                                }
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column {
-                                    Text(
-                                        text = "المراكز القيادية ولوحة المطور",
-                                        color = theme.textPrimary,
-                                        fontFamily = CairoFont,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp
-                                    )
-                                    Text(
-                                        text = "مراقبة المفاتيح الحية • موجه السرعة • تشخيص السحابة",
-                                        color = theme.textSecondary,
-                                        fontFamily = NotoSansFont,
-                                        fontSize = 11.sp
-                                    )
-                                }
-                            }
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = theme.textSecondary, modifier = Modifier.size(20.dp))
                         }
                     }
                 }
@@ -1411,95 +802,4 @@ fun SpatialHudCard(
     }
 }
 
-@Composable
-fun SpatialProjectItem(
-    project: ProjectService.Project,
-    onClick: () -> Unit
-) {
-    val theme = QabasTheme.current
-    AppleCard(onClick = onClick) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(theme.primary.copy(alpha = 0.14f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Default.Movie, contentDescription = null, tint = theme.primary, modifier = Modifier.size(21.dp))
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column {
-                    Text(
-                        text = project.title.ifBlank { "مشروع فيديو بدون عنوان" },
-                        color = theme.textPrimary,
-                        fontFamily = CairoFont,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "الحالة: ${if (project.status.isNotBlank()) project.status else "مسودة مكتملة"}",
-                        color = theme.textSecondary,
-                        fontFamily = NotoSansFont,
-                        fontSize = 11.5.sp
-                    )
-                }
-            }
-            Icon(Icons.Default.PlayCircle, contentDescription = "فتح المشروع", tint = theme.primary, modifier = Modifier.size(26.dp))
-        }
-    }
-}
 
-@Composable
-fun SpatialEmptyProjects(onNewProject: () -> Unit) {
-    val theme = QabasTheme.current
-    AppleCard {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(CircleShape)
-                    .background(theme.primary.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Default.FolderOpen, contentDescription = null, tint = theme.primary, modifier = Modifier.size(28.dp))
-            }
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = "لا توجد مشاريع سابقة بعد",
-                color = theme.textPrimary,
-                fontFamily = CairoFont,
-                fontWeight = FontWeight.Bold,
-                fontSize = 15.sp
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "ابدأ بإنتاج أول فيديو هادف بضغطة زر واحدة",
-                color = theme.textSecondary,
-                fontFamily = NotoSansFont,
-                fontSize = 12.sp,
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(14.dp))
-            ApplePrimaryButton(
-                text = "بدء مشروع جديد",
-                icon = Icons.Default.Add,
-                onClick = onNewProject
-            )
-        }
-    }
-}
