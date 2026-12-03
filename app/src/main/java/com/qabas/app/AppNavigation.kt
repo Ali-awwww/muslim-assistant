@@ -181,10 +181,20 @@ fun AppNavigation(
         }
     }
 
+    // v1.3.9 cleanup (D2): الشاشة الفرعية التي تُفتح عليها الإعدادات عند
+    // دخولها من رابط خارجي (صندوق الإشعارات ← تبويب إعدادات الإشعارات).
+    // يُضبط قبل التنقّل إلى SETTINGS (الترتيب مهم: الضبط أولاً ثم التنقّل،
+    // حتى يقرأ فرع SETTINGS القيمة في أول تركيب)، ويعيد التأثير أدناه
+    // ضبطه إلى MAIN عند مغادرة الإعدادات. لا مسار AppState جديد.
+    var settingsInitialSubScreen by remember { mutableStateOf(SettingsSubScreen.MAIN) }
     LaunchedEffect(appState) {
         PerfTracker.onFirstFrame(appState.name)
         CrashBreadcrumbs.screen(appState.name)
         BugReportManager.currentScreen = appState.name
+        // v1.3.9 cleanup (D2): يُستهلك رابط «إعدادات الإشعارات» من صندوق
+        // الوارد عند مغادرة الإعدادات — حتى لا تفتح الإعدادات لاحقاً من
+        // الرئيسية أو الشريط السفلي على تبويب الإشعارات بدل الرئيسية.
+        if (appState != AppState.SETTINGS) settingsInitialSubScreen = SettingsSubScreen.MAIN
     }
 
     val accountService = remember(context) { AccountService(context) }
@@ -197,9 +207,9 @@ fun AppNavigation(
             AppState.STUDIO_GATEWAY, AppState.HIGGSFIELD_STUDIO, AppState.INPUT, AppState.UNDERSTANDING, AppState.RESOURCES,
             AppState.PROCESSING, AppState.REVIEW, AppState.ADVANCED_EDIT, AppState.TRANSCRIPT_EDIT,
             AppState.PRO_EDITOR, AppState.MONEY_PRINTER_TURBO, AppState.VOICE_STUDIO,
-            AppState.PHOTO_STUDIO, AppState.YOUTUBE_STUDIO, AppState.SMART_DIRECTOR,
-            AppState.VIDEO_STYLE_CLONER, AppState.UNIFIED_MASTER_STUDIO, AppState.DIRECTOR_CHAT,
-            AppState.QASAS, AppState.CLIP_EXTRACTOR, AppState.STYLE_SELECTION, AppState.CREATE_STYLE_OBJECT,
+            AppState.PHOTO_STUDIO, AppState.YOUTUBE_STUDIO,
+            AppState.VIDEO_STYLE_CLONER,
+            AppState.QASAS, AppState.CLIP_EXTRACTOR, AppState.STYLE_SELECTION,
             AppState.TASTE_PROFILE, AppState.TELEPROMPTER, AppState.HADITH_STUDIO, AppState.AI_ASSISTANT
         )
     }
@@ -218,10 +228,9 @@ fun AppNavigation(
             AppState.AZKAR to AppState.HASANAT_HUB,
             AppState.PRAYER_TIMES to AppState.HASANAT_HUB,
             AppState.ISLAMIC_LIBRARY to AppState.HASANAT_HUB,
-            AppState.UPDATE_HISTORY to AppState.ABOUT_US,
-            AppState.ABOUT_US to AppState.SETTINGS,
-            AppState.PERMISSIONS_HUB to AppState.SETTINGS,
-            AppState.CRASH_LOGS_HUB to AppState.SETTINGS
+            // v1.3.9 cleanup (D2): زال مسار ABOUT_US — «عن التطبيق» شاشة
+            // فرعية داخل الإعدادات، فسجل التحديثات يعود إلى الإعدادات.
+            AppState.UPDATE_HISTORY to AppState.SETTINGS,
         )
     }
     BackHandler(enabled = appState !in rootBackStates) {
@@ -733,13 +742,6 @@ fun AppNavigation(
                 bottomBar = bottomNav
             )
         }
-        AppState.ENTERPRISE_PORTAL -> {
-            EnterprisePortalScreen(
-                onBack = { viewModel.updateState { copy(appState = AppState.HOME) } },
-                onNavigate = { newState -> viewModel.updateState { copy(appState = newState) } },
-                bottomBar = bottomNav
-            )
-        }
         AppState.SETTINGS -> {
             SettingsScreen(
                 onLogout = {
@@ -762,7 +764,6 @@ fun AppNavigation(
                     viewModel.updateState { copy(appState = AppState.TASTE_PROFILE) }
                 },
                 onNavigateToPremiumUpgrade = { viewModel.updateState { copy(appState = AppState.PREMIUM_UPGRADE) } },
-                onNavigateToAboutUs = { viewModel.updateState { copy(appState = AppState.ABOUT_US) } },
                 onNavigateToRules = {
                     rulesReturnToSettings = true
                     viewModel.updateState { copy(appState = AppState.RULES) }
@@ -773,25 +774,23 @@ fun AppNavigation(
                 },
                 // Batch 6 Priority 3 — guest upgrade entry point in Settings.
                 onNavigateToRegister = { viewModel.updateState { copy(appState = AppState.REGISTER) } },
-                bottomBar = bottomNav
-            )
-        }
-        AppState.ABOUT_US -> {
-            AboutUsAndVersionScreen(
-                onBack = { viewModel.updateState { copy(appState = AppState.SETTINGS) } },
-                onNavigateToHistory = {
-                    updateHistoryReturnToSettings = false
-                    viewModel.updateState { copy(appState = AppState.UPDATE_HISTORY) }
-                },
-                bottomBar = bottomNav
+                bottomBar = bottomNav,
+                // v1.3.9 cleanup (D2): يدخل من صندوق الإشعارات على تبويب
+                // إعدادات الإشعارات (settingsInitialSubScreen)؛ ومن كل
+                // مدخل آخر على MAIN (التأثير أعلاه يعيد ضبطه عند المغادرة).
+                initialSubScreen = settingsInitialSubScreen
             )
         }
         AppState.UPDATE_HISTORY -> {
             UpdateHistoryScreen(
                 onBack = {
-                    val destination = if (updateHistoryReturnToSettings) AppState.SETTINGS else AppState.ABOUT_US
+                    // v1.3.9 cleanup (D2): زال مسار ABOUT_US — الرجوع من
+                    // سجل التحديثات دائماً إلى الإعدادات (كان يعود إلى
+                    // «عن التطبيق» عند فتحه منها؛ الآن يعود إلى رئيسية
+                    // الإعدادات — نقرة إضافية واحدة مقابل بيت واحد،
+                    // بالمقايضة نفسها المقبولة في C1 للأذونات).
                     updateHistoryReturnToSettings = false
-                    viewModel.updateState { copy(appState = destination) }
+                    viewModel.updateState { copy(appState = AppState.SETTINGS) }
                 }
             )
         }
@@ -941,7 +940,14 @@ fun AppNavigation(
         AppState.NOTIFICATIONS -> {
             NotificationsScreen(
                 onBack = { viewModel.updateState { copy(appState = AppState.HOME) } },
-                onOpenContentGuard = { viewModel.updateState { copy(appState = AppState.CONTENT_GUARD) } }
+                onOpenContentGuard = { viewModel.updateState { copy(appState = AppState.CONTENT_GUARD) } },
+                // v1.3.9 cleanup (D2): رابط إعدادات الإشعارات من صندوق الوارد
+                // يفتح الإعدادات على تبويبها — الضبط قبل التنقّل (انظر التعليق
+                // عند تعريف settingsInitialSubScreen أعلاه).
+                onOpenNotificationSettings = {
+                    settingsInitialSubScreen = SettingsSubScreen.NOTIFICATION_SETTINGS
+                    viewModel.updateState { copy(appState = AppState.SETTINGS) }
+                }
             )
         }
         AppState.PROFILE -> {
@@ -1003,37 +1009,6 @@ fun AppNavigation(
         AppState.INPUT -> {
             UnifiedBriefScreen(
                 initialTab = TAB_IDEA,
-                state = state,
-                onStateChange = { newState -> viewModel.updateState { newState } },
-                onExit = { viewModel.updateState { copy(appState = AppState.HOME) } },
-                onProceedFromUnderstanding = {
-                    val cur = state.styleDescription
-                    val withCaptions = if (cur.contains("kinetic captions")) cur else (cur + CaptionStyles.VIRAL_DIRECTIVE)
-                    viewModel.updateState { copy(styleDescription = withCaptions, appState = AppState.RESOURCES) }
-                },
-                onOpenAudioLibrary = { viewModel.updateState { copy(appState = AppState.AUDIO_LIBRARY) } },
-                onOpenQasas = { viewModel.updateState { copy(appState = AppState.QASAS) } },
-                onOpenClips = { viewModel.updateState { copy(appState = AppState.CLIP_EXTRACTOR) } },
-                onBriefComplete = { brief ->
-                    viewModel.createProject(brief.idea)
-                    viewModel.updateState {
-                        copy(
-                            inputText = brief.idea,
-                            contentType = brief.contentType.ifBlank { "ريلز / شورتس" },
-                            contentTone = brief.contentTone.ifBlank { "خاشع" },
-                            videoDuration = brief.videoDuration.ifBlank { "30 ثانية" },
-                            selectedRatio = brief.selectedRatio.ifBlank { "9:16" },
-                            appState = AppState.UNDERSTANDING
-                        )
-                    }
-                },
-                onMakeMagic = { viewModel.updateState { copy(appState = AppState.ADVANCED_EDIT) } },
-                onSmartDirectorExit = { viewModel.updateState { copy(appState = AppState.STUDIO_GATEWAY) } }
-            )
-        }
-        AppState.DIRECTOR_CHAT -> {
-            UnifiedBriefScreen(
-                initialTab = TAB_DIRECTOR,
                 state = state,
                 onStateChange = { newState -> viewModel.updateState { newState } },
                 onExit = { viewModel.updateState { copy(appState = AppState.HOME) } },
@@ -1217,12 +1192,6 @@ fun AppNavigation(
                 onProEditorSave = { viewModel.updateState { copy(appState = AppState.PROJECTS) } }
             )
         }
-        AppState.PAYMENT -> {
-            PaymentScreen(
-                onPaymentSuccess = { viewModel.updateState { copy(appState = AppState.SAVE_SHARE) } },
-                onBack = { viewModel.updateState { copy(appState = AppState.REVIEW) } }
-            )
-        }
         AppState.SAVE_SHARE -> {
             UnifiedPublishScreen(
                 initialTab = if (state.libraryScenes.isEmpty() && state.finalVideoPath.isBlank()) {
@@ -1252,37 +1221,6 @@ fun AppNavigation(
                     }
                 },
                 onRequireLogin = { viewModel.updateState { copy(appState = AppState.LOGIN) } }
-            )
-        }
-        AppState.SMART_DIRECTOR -> {
-            UnifiedBriefScreen(
-                initialTab = TAB_SMART_DIRECTOR,
-                state = state,
-                onStateChange = { newState -> viewModel.updateState { newState } },
-                onExit = { viewModel.updateState { copy(appState = AppState.STUDIO_GATEWAY) } },
-                onProceedFromUnderstanding = {
-                    val cur = state.styleDescription
-                    val withCaptions = if (cur.contains("kinetic captions")) cur else (cur + CaptionStyles.VIRAL_DIRECTIVE)
-                    viewModel.updateState { copy(styleDescription = withCaptions, appState = AppState.RESOURCES) }
-                },
-                onOpenAudioLibrary = { viewModel.updateState { copy(appState = AppState.AUDIO_LIBRARY) } },
-                onOpenQasas = { viewModel.updateState { copy(appState = AppState.QASAS) } },
-                onOpenClips = { viewModel.updateState { copy(appState = AppState.CLIP_EXTRACTOR) } },
-                onBriefComplete = { brief ->
-                    viewModel.createProject(brief.idea)
-                    viewModel.updateState {
-                        copy(
-                            inputText = brief.idea,
-                            contentType = brief.contentType.ifBlank { "ريلز / شورتس" },
-                            contentTone = brief.contentTone.ifBlank { "خاشع" },
-                            videoDuration = brief.videoDuration.ifBlank { "30 ثانية" },
-                            selectedRatio = brief.selectedRatio.ifBlank { "9:16" },
-                            appState = AppState.UNDERSTANDING
-                        )
-                    }
-                },
-                onMakeMagic = { viewModel.updateState { copy(appState = AppState.ADVANCED_EDIT) } },
-                onSmartDirectorExit = { viewModel.updateState { copy(appState = AppState.STUDIO_GATEWAY) } }
             )
         }
         AppState.REWARDS -> {
@@ -1447,62 +1385,6 @@ fun AppNavigation(
                 }
             )
         }
-        AppState.CREATE_STYLE_OBJECT -> {
-            UnifiedStyleScreen(
-                initialTab = STYLE_TAB_CREATE,
-                onExit = { viewModel.updateState { copy(appState = AppState.HOME) } },
-                onApplyMasterStyle = { masterStyle ->
-                    val analysis = masterStyle.toVideoStyleAnalysis()
-                    viewModel.createProject(masterStyle.name)
-                    viewModel.updateState {
-                        copy(
-                            videoStyleAnalysis = analysis,
-                            styleDescription = masterStyle.fusionSummary,
-                            editingStyle = masterStyle.name,
-                            contentTone = masterStyle.contentTone.tone,
-                            appState = AppState.INPUT
-                        )
-                    }
-                },
-                onApplyStyleObject = { styleObject ->
-                    val analysis = styleObject.toVideoStyleAnalysis()
-                    viewModel.createProject(styleObject.name)
-                    viewModel.updateState {
-                        copy(
-                            videoStyleAnalysis = analysis,
-                            styleDescription = styleObject.analysisSummary,
-                            editingStyle = styleObject.name,
-                            contentTone = styleObject.contentTone.tone,
-                            appState = AppState.INPUT
-                        )
-                    }
-                },
-                onGenerateProjectWithStyle = { topic, style ->
-                    val richStyleDescription = buildString {
-                        append("الأسلوب المستنسخ: ${style.detectedStyle}. ")
-                        append("لوحة الألوان والتباين: ${style.dominantColors}. ")
-                        append("سرعة تقطيع المشاهد: ${style.transitionSpeed}. ")
-                        append("حركة الكاميرا والزووم: ${style.movementPatterns}. ")
-                        append("الهوية الصوتية: ${style.audioStyle}. ")
-                        append("نمط الكابشن والخط: ${style.typographyStyle}. ")
-                        append("نبرة المحتوى: ${style.contentTone}. ")
-                        if (style.keywords.isNotEmpty()) {
-                            append("كلمات مفتاحية: ${style.keywords.joinToString(", ")}. ")
-                        }
-                    }
-                    viewModel.createProject(topic)
-                    viewModel.updateState {
-                        copy(
-                            videoStyleAnalysis = style,
-                            styleDescription = richStyleDescription,
-                            inputText = topic,
-                            contentTone = style.contentTone.ifBlank { "مؤثر" },
-                            appState = AppState.RESOURCES
-                        )
-                    }
-                }
-            )
-        }
         AppState.RESOURCES -> {
             MediaResourceApprovalScreen(
                 ideaText = state.inputText,
@@ -1533,44 +1415,6 @@ fun AppNavigation(
                 videoQuality = state.videoQuality,
                 onQualityChange = { q -> viewModel.updateState { copy(videoQuality = q) } },
                 videoStyleAnalysis = state.videoStyleAnalysis
-            )
-        }
-        AppState.SAVE_PROJECT -> {
-            SaveShareScreen(
-                scriptText = state.inputText,
-                videoDuration = state.videoDuration,
-                selectedRatio = state.selectedRatio,
-                scenes = state.libraryScenes,
-                ambientSound = state.ambientSound,
-                videoStyleAnalysis = state.videoStyleAnalysis,
-                onBackToHome = { viewModel.updateState { copy(appState = AppState.HOME) } },
-                onBackToEditor = { viewModel.updateState { copy(appState = AppState.ADVANCED_EDIT) } },
-                onStartSeries = {
-                    viewModel.updateState {
-                        copy(
-                            appState = AppState.INPUT,
-                            inputText = "",
-                            mediaResources = emptyList(),
-                            libraryScenes = emptyList()
-                        )
-                    }
-                }
-            )
-        }
-        AppState.CAMERA_CAPTURE -> {
-            CameraCaptureScreen(
-                onBack = { viewModel.updateState { copy(appState = AppState.HOME) } },
-                onVideoCaptured = { videoPath ->
-                    viewModel.updateState {
-                        copy(
-                            appState = AppState.ADVANCED_EDIT,
-                            libraryScenes = listOf(Scene("فيديو مسجل 🎥", "تسجيل الكاميرا المباشر", 15, mediaUrl = videoPath))
-                        )
-                    }
-                },
-                onPhotoCaptured = { photoPath ->
-                    viewModel.updateState { copy(appState = AppState.HOME) }
-                }
             )
         }
         AppState.DEVELOPER_KEY_STATUS_HUB -> {
@@ -1662,42 +1506,44 @@ fun AppNavigation(
                 }
             )
         }
-        AppState.UNIFIED_MASTER_STUDIO -> {
-            UnifiedMasterStudioScreen(
-                onBack = { viewModel.updateState { copy(appState = AppState.STUDIO_GATEWAY) } },
-                initialTopic = state.inputText,
-                onOpenInProEditor = { scenes, topic ->
-                    viewModel.createProject(topic)
-                    viewModel.updateState {
-                        copy(
-                            inputText = topic,
-                            libraryScenes = scenes,
-                            scenesToProcess = scenes,
-                            appState = AppState.ADVANCED_EDIT
-                        )
+        // v1.3.9 cleanup (C1): مركز الأذونات له سطح واحد — داخل الإعدادات.
+        // كان هذا الفرع يصيّر AppPermissionsHubScreen مباشرةً، بينما الإعدادات
+        // تصيّرها هي الأخرى كشاشة فرعية (SettingsScreen.kt). الآن يفتح الفرع
+        // الإعدادات نفسها على تبويب الأذونات، بنفس وسائط فرع SETTINGS.
+        AppState.PERMISSIONS_HUB -> {
+            SettingsScreen(
+                onLogout = {
+                    // Both logout controls share one guarded, sequential logout operation.
+                    if (!isLoggingOut) {
+                        isLoggingOut = true
+                        viewModel.viewModelScope.launch {
+                            try {
+                                ActiveSessionManager.endLocalSession(context)
+                            } finally {
+                                isLoggingOut = false
+                            }
+                            viewModel.updateState { copy(appState = AppState.LOGIN) }
+                        }
                     }
                 },
-                onExportVideo = { scenes, topic ->
-                    viewModel.createProject(topic)
-                    viewModel.updateState {
-                        copy(
-                            inputText = topic,
-                            libraryScenes = scenes,
-                            scenesToProcess = scenes,
-                            appState = AppState.SAVE_SHARE
-                        )
-                    }
-                }
-            )
-        }
-        AppState.PERMISSIONS_HUB -> {
-            AppPermissionsHubScreen(
-                onBack = { viewModel.updateState { copy(appState = AppState.SETTINGS) } }
-            )
-        }
-        AppState.CRASH_LOGS_HUB -> {
-            CrashLogsHubScreen(
-                onBack = { viewModel.updateState { copy(appState = AppState.SETTINGS) } }
+                onBack = { viewModel.updateState { copy(appState = AppState.HOME) } },
+                onNavigateToTasteProfile = {
+                    tasteProfileReturnToSettings = true
+                    viewModel.updateState { copy(appState = AppState.TASTE_PROFILE) }
+                },
+                onNavigateToPremiumUpgrade = { viewModel.updateState { copy(appState = AppState.PREMIUM_UPGRADE) } },
+                onNavigateToRules = {
+                    rulesReturnToSettings = true
+                    viewModel.updateState { copy(appState = AppState.RULES) }
+                },
+                onNavigateToHistory = {
+                    updateHistoryReturnToSettings = true
+                    viewModel.updateState { copy(appState = AppState.UPDATE_HISTORY) }
+                },
+                // Batch 6 Priority 3 — guest upgrade entry point in Settings.
+                onNavigateToRegister = { viewModel.updateState { copy(appState = AppState.REGISTER) } },
+                bottomBar = bottomNav,
+                initialSubScreen = SettingsSubScreen.PERMISSIONS_HUB
             )
         }
         AppState.MEDIA_BROWSER -> {
