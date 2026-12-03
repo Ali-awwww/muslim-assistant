@@ -42,7 +42,6 @@ import java.util.Locale
 @Composable
 fun NotificationsScreen(
     onBack: () -> Unit,
-    onOpenContentGuard: () -> Unit = {},
     // v1.3.9 cleanup (D2): إعدادات الإشعارات لها بيت واحد — الإعدادات.
     // كان تبويب «الإعدادات» هنا يصيّر NotificationSettingsScreen نفسها
     // التي تصيّرها الإعدادات كشاشة فرعية؛ الآن هذا الرابط يفتح الإعدادات
@@ -141,7 +140,6 @@ fun NotificationsScreen(
                 NotificationStatsStrip(
                     total = notifications.size,
                     unread = unreadCount,
-                    alerts = notifications.count { it.isTrendAlert }
                 )
             }
 
@@ -151,7 +149,7 @@ fun NotificationsScreen(
                         modifier = Modifier.height(380.dp),
                         icon = Icons.Default.NotificationsNone,
                         title = Translator.tr("لا توجد إشعارات حالياً"),
-                        description = Translator.tr("ستظهر هنا تنبيهات مواقيت الصلاة والأوراد الإيمانية وتنبيهات مرصد الثغور."),
+                        description = Translator.tr("ستظهر هنا تنبيهات مواقيت الصلاة والأوراد الإيمانية."),
                         actionButtonText = Translator.tr("ضبط إعدادات التنبيهات"),
                         onActionClick = onOpenNotificationSettings
                     )
@@ -161,7 +159,6 @@ fun NotificationsScreen(
                     NotificationCard(
                         notif = notif,
                         nowMillis = nowMillis,
-                        onOpenContentGuard = onOpenContentGuard,
                         onMarkRead = { AppNotificationService.markRead(context, notif.id) },
                         onDelete = { AppNotificationService.deleteNotification(context, notif.id) }
                     )
@@ -297,7 +294,7 @@ private fun LivePrayerSummaryCard(nowMillis: Long) {
 }
 
 @Composable
-private fun NotificationStatsStrip(total: Int, unread: Int, alerts: Int) {
+private fun NotificationStatsStrip(total: Int, unread: Int) {
     val theme = QabasTheme.current
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -316,13 +313,6 @@ private fun NotificationStatsStrip(total: Int, unread: Int, alerts: Int) {
             value = total.toString(),
             accent = theme.accent,
             icon = Icons.Default.Inbox
-        )
-        StatTile(
-            modifier = Modifier.weight(1f),
-            label = "تنبيهات",
-            value = alerts.toString(),
-            accent = theme.destructive,
-            icon = Icons.Default.Shield
         )
     }
 }
@@ -366,7 +356,6 @@ private fun StatTile(
 fun NotificationCard(
     notif: AppNotificationService.AppNotification,
     nowMillis: Long = System.currentTimeMillis(),
-    onOpenContentGuard: () -> Unit = {},
     onMarkRead: () -> Unit = {},
     onDelete: () -> Unit = {}
 ) {
@@ -498,7 +487,7 @@ fun NotificationCard(
                             type = "text/plain"
                             putExtra(
                                 Intent.EXTRA_TEXT,
-                                "${notif.title}\n${notif.message}\nعبر استوديو خادم المسلم"
+                                "${notif.title}\n${notif.message}\nعبر تطبيق خادم المسلم"
                             )
                         }
                         context.startActivity(
@@ -506,18 +495,6 @@ fun NotificationCard(
                         )
                     }
                 )
-                if (notif.isTrendAlert) {
-                    SmallAction(
-                        modifier = Modifier.weight(1.2f),
-                        label = "مرصد الثغور",
-                        icon = Icons.Default.Shield,
-                        color = theme.destructive,
-                        onClick = {
-                            AppSoundManager.playClick()
-                            onOpenContentGuard()
-                        }
-                    )
-                }
             }
         }
     }
@@ -579,7 +556,6 @@ private fun SmallAction(
 }
 
 private fun categoryColor(notif: AppNotificationService.AppNotification, theme: QabasDesignTheme): Color = when {
-    notif.isTrendAlert -> theme.destructive
     notif.category == AppNotificationService.CATEGORY_PRAYER -> theme.success
     notif.category == AppNotificationService.CATEGORY_HADITH -> theme.accent
     notif.category == AppNotificationService.CATEGORY_SPIRITUAL -> PresetAccent
@@ -587,7 +563,6 @@ private fun categoryColor(notif: AppNotificationService.AppNotification, theme: 
 }
 
 private fun categoryIcon(notif: AppNotificationService.AppNotification): ImageVector = when {
-    notif.isTrendAlert -> Icons.Default.Shield
     notif.category == AppNotificationService.CATEGORY_PRAYER -> Icons.Default.Mosque
     notif.category == AppNotificationService.CATEGORY_HADITH -> Icons.Default.AutoStories
     notif.category == AppNotificationService.CATEGORY_SPIRITUAL -> Icons.Default.NightsStay
@@ -595,7 +570,6 @@ private fun categoryIcon(notif: AppNotificationService.AppNotification): ImageVe
 }
 
 private fun categoryLabel(notif: AppNotificationService.AppNotification): String = when {
-    notif.isTrendAlert -> "مرصد الثغور"
     notif.category == AppNotificationService.CATEGORY_PRAYER -> "مواقيت الصلاة"
     notif.category == AppNotificationService.CATEGORY_HADITH -> "حديث اليوم"
     notif.category == AppNotificationService.CATEGORY_SPIRITUAL -> "نفحة إيمانية"
