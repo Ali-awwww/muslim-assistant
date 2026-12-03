@@ -25,6 +25,9 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Lock
@@ -34,6 +37,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -207,7 +211,7 @@ fun MishkatReminderCard() {
                     Text(
                         text = published.quoteText
                             .replace("، ", "،\n")
-                            .replace("محطَّ نحس ", "محطَّ نحس\n")
+                            .replace("محطَّ نحس ", "محطَّ نحس\n")
                             .replace("\\n", "\n"),
                         color = theme.textPrimary,
                         fontFamily = AmiriFont,
@@ -953,6 +957,137 @@ fun MishkatReminderManagementScreen(onBack: () -> Unit) {
                         fontSize = 10.sp
                     )
                 }
+            }
+        }
+    }
+}
+
+// ─── جولة إصلاح v1.4.0 (B7) ─── نُقل حرفياً من ملف محذوف كان يعرّف هذا الرمز وحده ───
+// المصدر: DeveloperDashboardScreen.kt المحذوفة — DashboardSection (أسطر 54–72)
+// وDevHubScaffold (أسطر 462–نهاية الدالة).
+enum class DashboardSection {
+    MAIN,
+    OVERVIEW,
+    QUEUES,
+    ALERTS,
+    CLOUD_API_HUB,
+    RELEASES_HUB,
+    HEALTH_DIAGNOSTICS_HUB,
+    USERS_COMMUNITY_HUB,
+    BUSINESS_REVENUE_HUB,
+    SYSTEM_IDENTITY_HUB,
+    AI_MODEL_SWITCHER,
+    LIVE_KEY_STATUS_HUB, REQUESTS, SYSTEM_CONTROLS, NOTIFICATIONS, USERS, STATS,
+    ACCOUNT_SETTINGS, MONEY_CENTER, DEV_STUDIO_SIGNATURE,
+    STYLE_BRAIN,
+    API_KEYS, AUDIT_LOG, BACKUP, PRODUCTION_PIPELINE, HEALTH_CENTER, CONNECTORS,
+    CRASH_LOGS, CRASH_TELEMETRY, MISHKAT_REMINDER, AUDIO_LIBRARY_MANAGEMENT
+}
+
+@Composable
+fun DevHubScaffold(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    accentColor: Color,
+    tabs: List<String>,
+    selectedTab: Int,
+    onTabSelected: (Int) -> Unit,
+    onBack: () -> Unit,
+    currentHub: DashboardSection? = null,
+    onNavigateSection: ((DashboardSection) -> Unit)? = null,
+    content: @Composable () -> Unit
+) {
+    Scaffold(
+        containerColor = DeepSlate,
+        topBar = {
+            TopAppBar(
+                title = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CutCornerShape(8.dp))
+                                .background(accentColor.copy(alpha = 0.18f))
+                                .border(1.2.dp, accentColor.copy(alpha = 0.45f), CutCornerShape(8.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(icon, contentDescription = null, tint = accentColor, modifier = Modifier.size(20.dp))
+                        }
+                        Column {
+                            Text(title, color = PresetPrimary, fontFamily = CairoFont, fontWeight = FontWeight.Bold, fontSize = 16.5.sp)
+                            Text(subtitle, color = TextSecondary, fontFamily = NotoSansFont, fontSize = 11.sp)
+                        }
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "رجوع", tint = PresetPrimary)
+                    }
+                },
+                actions = {
+                    if (currentHub != null && onNavigateSection != null) {
+                        IconButton(onClick = { onNavigateSection(DashboardSection.MAIN) }) {
+                            Icon(Icons.Default.Dashboard, contentDescription = "الرئيسية", tint = PresetPrimary)
+                        }
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = DeepSlate)
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .background(DeepSlate)
+        ) {
+
+            Surface(
+                color = CardSurface,
+                border = BorderStroke(1.dp, QabasTheme.current.separator),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                ScrollableTabRow(
+                    selectedTabIndex = selectedTab,
+                    containerColor = Color.Transparent,
+                    contentColor = PresetPrimary,
+                    edgePadding = 12.dp,
+                    indicator = { tabPositions ->
+                        if (selectedTab < tabPositions.size) {
+                            TabRowDefaults.SecondaryIndicator(
+                                modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
+                                color = accentColor,
+                                height = 3.dp
+                            )
+                        }
+                    },
+                    divider = {}
+                ) {
+                    tabs.forEachIndexed { index, tabTitle ->
+                        val isSelected = selectedTab == index
+                        Tab(
+                            selected = isSelected,
+                            onClick = { onTabSelected(index) },
+                            text = {
+                                Text(
+                                    text = tabTitle,
+                                    color = if (isSelected) accentColor else TextSecondary,
+                                    fontFamily = CairoFont,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        )
+                    }
+                }
+            }
+
+            Box(modifier = Modifier.fillMaxSize()) {
+                content()
             }
         }
     }
