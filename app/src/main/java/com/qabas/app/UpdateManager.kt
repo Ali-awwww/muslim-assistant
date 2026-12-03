@@ -77,10 +77,6 @@ object UpdateManager {
         if (!AdminGuard.isDashboardAccessAllowed(context)) {
             return DEFAULT_REPO
         }
-        val active = runCatching { RepoVaultManager.getActiveRepo(context) }.getOrNull()
-        if (active != null && active.owner.isNotBlank() && active.repo.isNotBlank()) {
-            return "${active.owner.trim()}/${active.repo.trim()}"
-        }
         val prefs = context.getSharedPreferences("qabas_prefs", Context.MODE_PRIVATE)
         val owner = prefs.getString("build_center_owner", null)?.trim()
         val repo = prefs.getString("build_center_repo", null)?.trim()
