@@ -41,12 +41,8 @@ object ServiceAvailabilityRegistry {
 
     fun hasLeonardoKey(context: Context): Boolean = ApiKeyManager.getLeonardoKey(context).isNotBlank()
 
-    fun hasHiggsfieldGateway(): Boolean = isSupabaseReady() && isUserSignedIn()
+ && isUserSignedIn()
 
-    fun isGooglePlayBillingReady(context: Context): Boolean {
-        val manager = BillingManager.getInstance(context)
-        return manager.isReady.value && manager.products.value.isNotEmpty()
-    }
 
     fun canPublishDirectlyViaSocialApi(): Boolean {
         // Direct REST upload requires verified per-platform OAuth client credentials & upload endpoints.
@@ -54,7 +50,6 @@ object ServiceAvailabilityRegistry {
     }
 
     fun getAllServiceStatuses(context: Context): List<ServiceStatus> {
-        val billingReady = isGooglePlayBillingReady(context)
         return listOf(
             ServiceStatus(
                 id = "supabase",
@@ -68,7 +63,7 @@ object ServiceAvailabilityRegistry {
                 displayName = "الذكاء الاصطناعي السحابي (LLM)",
                 isAvailable = hasCloudLlmKey(context),
                 modeLabel = if (hasCloudLlmKey(context)) "مفتاح API نشط" else "غير مفعّل",
-                missingReason = "أدخل مفتاح Gemini أو Groq أو OpenRouter في شاشة مفاتيح API."
+                missingReason = "أدخل مفتاح Gemini أو Groq أو OpenRouter."
             ),
             ServiceStatus(
                 id = "local_ai",
@@ -82,14 +77,14 @@ object ServiceAvailabilityRegistry {
                 displayName = "مكتبات الفيديو والصور (Pixabay)",
                 isAvailable = hasStockMediaKey(),
                 modeLabel = if (hasStockMediaKey()) "مفعّل" else "يتطلب مفتاح API",
-                missingReason = "أدخل مفتاح Pixabay في شاشة مفاتيح API."
+                missingReason = "أدخل مفتاح Pixabay."
             ),
             ServiceStatus(
                 id = "leonardo",
                 displayName = "توليد الصور (Leonardo AI)",
                 isAvailable = hasLeonardoKey(context),
                 modeLabel = if (hasLeonardoKey(context)) "مفعّل" else "يتطلب مفتاح API",
-                missingReason = "أدخل مفتاح Leonardo AI من شاشة مفاتيح API."
+                missingReason = "أدخل مفتاح Leonardo AI."
             ),
             ServiceStatus(
                 id = "local_tts",
@@ -98,13 +93,6 @@ object ServiceAvailabilityRegistry {
                 modeLabel = if (hasLocalVoiceEngine()) "متاح دائماً" else "غير متاح",
                 missingReason = "النطق المحلي يعمل دائماً دون مفتاح سحابي."
             ),
-            ServiceStatus(
-                id = "play_billing",
-                displayName = "فوترة Google Play",
-                isAvailable = billingReady,
-                modeLabel = if (billingReady) "جاهز" else "غير متاح",
-                missingReason = "متجر Google Play Billing غير متصل أو لم يتم جلب المنتجات على هذا الجهاز."
-            )
         )
     }
 }
