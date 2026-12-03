@@ -1,5 +1,6 @@
 package com.qabas.app
 
+import android.app.ActivityManager
 import android.content.Context
 import android.os.Environment
 import android.os.StatFs
@@ -593,5 +594,44 @@ prefs.edit().putString("gemini_key", "YOUR_ACTUAL_KEY_HERE").apply()
         } catch (_: Exception) {
             // تعذر الحفظ لا يفسد التشخيص
         }
+    }
+}
+
+// ─── جولة إصلاح v1.4.0 (B7) ─── نُقل حرفياً من ملف محذوف كان يعرّف هذا الرمز وحده ───
+// المصدر: VideoEngineManager.kt المحذوف (أسطر 19–54).
+data class DevicePerformanceProfile(
+    val isLowEnd: Boolean,
+    val availableRamMB: Long,
+    val totalRamMB: Long,
+    val cpuCores: Int,
+    val reason: String
+)
+
+object DevicePerformanceGuardian {
+    fun inspectDevice(context: Context): DevicePerformanceProfile {
+        val actManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        val memInfo = ActivityManager.MemoryInfo()
+        actManager?.getMemoryInfo(memInfo)
+
+        val availMemMB = memInfo.availMem / (1024 * 1024)
+        val totalMemMB = memInfo.totalMem / (1024 * 1024)
+        val cores = Runtime.getRuntime().availableProcessors()
+        val isLowMem = memInfo.lowMemory || (totalMemMB in 1..2500) || (availMemMB < 450) || cores <= 4
+
+        val reason = when {
+            memInfo.lowMemory -> "الذاكرة المتاحة منخفضة جداً للنظام (< ${availMemMB}MB)"
+            totalMemMB in 1..2500 -> "إجمالي ذاكرة الجهاز ($totalMemMB MB) محدودة"
+            availMemMB < 450 -> "الذاكرة العشوائية الحرة الحالية ($availMemMB MB) منخفضة"
+            cores <= 4 -> "عدد الأنوية ($cores أنوية) اقتصادي"
+            else -> "جهاز عالي الأداء ($totalMemMB MB / $cores أنوية)"
+        }
+
+        return DevicePerformanceProfile(
+            isLowEnd = isLowMem,
+            availableRamMB = availMemMB,
+            totalRamMB = totalMemMB,
+            cpuCores = cores,
+            reason = reason
+        )
     }
 }
