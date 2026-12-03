@@ -369,7 +369,7 @@ fun SpatialCommandHomeScreen(
                         state = todayState,
                         onOpenPrayerTimes = onPrayerTimes,
                         onOpenAzkar = onAzkar,
-                        onMishkatHub = onMishkatHub,
+                        onOpenMishkatHub = onMishkatHub,
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
                     Spacer(modifier = Modifier.height(12.dp))
