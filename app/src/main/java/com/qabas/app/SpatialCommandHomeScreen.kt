@@ -47,54 +47,25 @@ import java.util.*
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SpatialCommandHomeScreen(
-    recentProjects: List<ProjectService.Project>,
-    onNewProject: (String?) -> Unit,
-    onNewProjectWithAudio: (String?, String?) -> Unit = { text, _ -> onNewProject(text) },
-    onViewProjects: () -> Unit,
     onViewSettings: () -> Unit,
     onViewProfile: () -> Unit = {},
     onViewNotifications: () -> Unit = {},
-    onOpenProject: (ProjectService.Project) -> Unit,
-    onViewApiDocs: () -> Unit = {},
-    onTeleprompter: () -> Unit = {},
-    onAudioLibrary: () -> Unit = {},
     onAiAssistant: () -> Unit = {},
-    onYouTubeStudio: () -> Unit = {},
-    onDeveloperDashboard: () -> Unit = {},
-    onLeaderboard: () -> Unit = {},
-    onNavigateToTasteProfile: () -> Unit = {},
-    onStudioGateway: () -> Unit = {},
-    onPremiumUpgrade: () -> Unit = {},
-    onRewards: () -> Unit = {},
     onKnowledgeHub: () -> Unit = {},
-    onContentGuard: () -> Unit = {},
     onMishkatHub: () -> Unit = {},
-    onHadithStudio: () -> Unit = {},
-    onVideoStyleCloner: () -> Unit = {},
-    onPhotoStudio: () -> Unit = {},
-    onStyleSelection: () -> Unit = {},
     onIslamicLibrary: () -> Unit = {},
     onAzkar: () -> Unit = {},
     onPrayerTimes: () -> Unit = {},
     onScholarBiographies: () -> Unit = {},
-    onProEditor: () -> Unit = {},
-    onMoneyPrinterTurbo: () -> Unit = {},
-    onVoiceStudio: () -> Unit = {},
-    onMediaBrowser: () -> Unit = {},
-    onReels: () -> Unit = {},
-    onRestoreWorkspaceDraft: (() -> Unit)? = null,
     onRules: () -> Unit = {},
-    onAiStudioAgent: () -> Unit = {},
     onViewDownloads: () -> Unit = {},
     // وجهات نتائج البحث العام — الافتراضي يفتح قسم كل نتيجة (تُمرَّر من
     // AppNavigation عند توفر تنقّل عميق إلى الآية/الحديث/الكتاب/المقطع).
     // واجهة البحث العام وشريط «أكمل» من الدفعة 3؛ تُمرَّران إلى
     // HomeGlobalSearch وHomeContinueRow.
     onOpenQuranVerse: (Int, Int) -> Unit = { _, _ -> onMishkatHub() },
-    onOpenHadith: (String) -> Unit = { onHadithStudio() },
+    onOpenHadith: (String) -> Unit = { onIslamicLibrary() },
     onOpenLibraryBook: (String) -> Unit = { onIslamicLibrary() },
-    onOpenReel: (String) -> Unit = { onReels() },
-    onOpenCreator: (String, String) -> Unit = { _, _ -> onReels() },
     // فتح قارئ المصحف عند موضع محدد (سورة، آية، صفحة) — الدفعة 5 الجزء C.
     onOpenMushaf: (Int, Int, Int?) -> Unit = { _, _, _ -> onMishkatHub() },
     // ق103: فتح قارئ المصحف من الدرج بلا موضع — يستأنف آخر قراءة.
@@ -107,17 +78,10 @@ fun SpatialCommandHomeScreen(
     val scope = rememberCoroutineScope()
     val authState by SupabaseRepository.getInstance().authState.collectAsState()
     val verifiedRole by SupabaseServices.Auth.verifiedRole.collectAsState()
-    val isAdmin = remember(authState, verifiedRole) {
-        SupabaseServices.Auth.isAdminRole(verifiedRole) ||
-            CloudServices.isOwnerAccount(SupabaseServices.Auth.getCurrentUserEmail())
-    }
     // ق103: الضيف يصل الرئيسية فشارة الدرج يجب ألا تدعي له حساباً نشطاً.
     val isGuest = remember(authState) {
         context.getSharedPreferences("qabas_prefs", Context.MODE_PRIVATE)
             .getBoolean("is_guest", false)
-    }
-    val isDeveloper = remember(authState, verifiedRole) {
-        AdminGuard.isDashboardAccessAllowed(context)
     }
     val networkStatus by UserPreferencesManager.networkStatus.collectAsState()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -127,11 +91,8 @@ fun SpatialCommandHomeScreen(
     var showPlaylistSheet by remember { mutableStateOf(false) }
     var showExitDialog by remember { mutableStateOf(false) }
 
-    var quickPromptText by remember { mutableStateOf("") }
-    var isRecordingVoice by remember { mutableStateOf(false) }
-    val recorderHelper = remember { AudioRecorderHelper(context) }
 
-    var selectedSector by remember { mutableIntStateOf(0) }
+    var selectedSector by remember { mutableIntStateOf(1) }
     var selectedCity by remember { mutableStateOf(PrayerCalculationHelper.getSavedCity(context)) }
     var showCityDialog by remember { mutableStateOf(false) }
 
@@ -211,26 +172,6 @@ fun SpatialCommandHomeScreen(
     val liveNotifications by AppNotificationService.observeNotifications(context).collectAsState()
     val unreadNotifications = liveNotifications.count { !it.isRead }
 
-    val micPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
-        if (isGranted) {
-            val ok = recorderHelper.startRecording()
-            if (ok) {
-                isRecordingVoice = true
-                Toast.makeText(context, Translator.tr("بدأ الالتقاط الصوتي... تحدث بفكرتك"), Toast.LENGTH_SHORT).show()
-            } else {
-                Toast.makeText(context, Translator.tr("تعذر بدء الميكروفون"), Toast.LENGTH_SHORT).show()
-            }
-        } else {
-            Toast.makeText(context, Translator.tr("يلزم إذن الميكروفون للتسجيل الصوتي"), Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    DisposableEffect(Unit) {
-        onDispose { recorderHelper.release() }
-    }
-
     BackHandler(enabled = true) {
         if (drawerState.isOpen) {
             scope.launch { drawerState.close() }
@@ -249,91 +190,6 @@ fun SpatialCommandHomeScreen(
         )
     }
 
-    val promotionCelebration by RolePromotionNotifier.celebrationEvent.collectAsState()
-    if (promotionCelebration != null) {
-        val celebration = promotionCelebration!!
-        AlertDialog(
-            onDismissRequest = { RolePromotionNotifier.dismissCelebration() },
-            containerColor = theme.cardSurface,
-            shape = RoundedCornerShape(20.dp),
-            icon = {
-                Surface(
-                    shape = CircleShape,
-                    color = theme.primary.copy(alpha = 0.14f)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Verified,
-                        contentDescription = null,
-                        tint = theme.primary,
-                        modifier = Modifier
-                            .padding(12.dp)
-                            .size(32.dp)
-                    )
-                }
-            },
-            title = {
-                Text(
-                    text = "مبارك! تم تفعيل رتبة المطور",
-                    fontFamily = CairoFont,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
-                    color = theme.textPrimary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            },
-            text = {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = celebration.message,
-                        fontFamily = NotoSansFont,
-                        fontSize = 13.5.sp,
-                        color = theme.textSecondary,
-                        textAlign = TextAlign.Center,
-                        lineHeight = 20.sp
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = theme.secondarySurface
-                    ) {
-                        Text(
-                            text = "الرتبة السحابية: ${celebration.roleTitle}",
-                            fontFamily = CairoFont,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.sp,
-                            color = theme.primary,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        RolePromotionNotifier.dismissCelebration()
-                        onDeveloperDashboard()
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = theme.primary,
-                        contentColor = theme.onPrimary
-                    ),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text("فتح لوحة المطور", fontFamily = CairoFont, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { RolePromotionNotifier.dismissCelebration() }) {
-                    Text("إغلاق", color = theme.textSecondary, fontFamily = CairoFont)
-                }
-            }
-        )
-    }
-
     ModalNavigationDrawer(
         drawerState = drawerState,
         gesturesEnabled = true,
@@ -344,7 +200,6 @@ fun SpatialCommandHomeScreen(
                 modifier = Modifier.widthIn(max = 330.dp)
             ) {
                 QabasNavigationDrawerContent(
-                    isAdmin = isAdmin,
                     isGuest = isGuest,
                     isDrawerOpen = drawerState.isOpen,
                     onCloseDrawer = { scope.launch { drawerState.close() } },
@@ -354,34 +209,16 @@ fun SpatialCommandHomeScreen(
                             action()
                         }
                     },
-                    onStudioGateway = onStudioGateway,
-                    onReels = onReels,
-                    onProEditor = onProEditor,
-                    onMoneyPrinterTurbo = onMoneyPrinterTurbo,
-                    onVoiceStudio = onVoiceStudio,
-                    onPhotoStudio = onPhotoStudio,
-                    onTeleprompter = onTeleprompter,
-                    onVideoStyleCloner = onVideoStyleCloner,
-                    onYouTubeStudio = onYouTubeStudio,
-                    onViewProjects = onViewProjects,
                     onMishkatHub = onMishkatHub,
                     onMushafReader = onMushafReader,
                     onIslamicLibrary = onIslamicLibrary,
                     onAzkar = onAzkar,
                     onScholarBiographies = onScholarBiographies,
                     onPrayerTimes = onPrayerTimes,
-                    onAudioLibrary = onAudioLibrary,
                     onAiAssistant = onAiAssistant,
-                    onContentGuard = onContentGuard,
-                    onLeaderboard = onLeaderboard,
-                    onNavigateToTasteProfile = onNavigateToTasteProfile,
-                    onPremiumUpgrade = onPremiumUpgrade,
                     onViewProfile = onViewProfile,
                     onViewSettings = onViewSettings,
-                    onViewApiDocs = onViewApiDocs,
-                    onDeveloperDashboard = onDeveloperDashboard,
                     onNavigateToRules = onRules,
-                    onAiStudioAgent = onAiStudioAgent,
                     onViewDownloads = onViewDownloads
                 )
             }
@@ -485,9 +322,7 @@ fun SpatialCommandHomeScreen(
                         onViewSettings = onViewSettings,
                         onViewNotifications = onViewNotifications,
                         onViewProfile = onViewProfile,
-                        onDeveloperDashboard = onDeveloperDashboard,
                         onViewDownloads = onViewDownloads,
-                        isAdmin = isAdmin,
                         networkStatus = networkStatus,
                         unreadNotifications = unreadNotifications
                     )
@@ -514,10 +349,7 @@ fun SpatialCommandHomeScreen(
                         }
                     )
 
-                    QabasSmartTipsBar(
-                        isDeveloper = isDeveloper,
-                        onNavigateToDeveloperDashboard = onDeveloperDashboard
-                    )
+                    QabasSmartTipsBar()
 
                     Spacer(modifier = Modifier.height(12.dp))
 
@@ -526,9 +358,7 @@ fun SpatialCommandHomeScreen(
                         selectedCity = selectedCity,
                         onOpenCitySelector = openCitySelector,
                         onPrayerTimes = onPrayerTimes,
-                        onHadithStudio = onHadithStudio,
                         onAzkar = onAzkar,
-                        isDeveloper = isDeveloper
                     )
 
                     Spacer(modifier = Modifier.height(12.dp))
@@ -539,14 +369,12 @@ fun SpatialCommandHomeScreen(
                         state = todayState,
                         onOpenPrayerTimes = onPrayerTimes,
                         onOpenAzkar = onAzkar,
-                        onOpenMishkatHub = onMishkatHub,
+                        onMishkatHub = onMishkatHub,
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     HomeContinueRow(
                         state = todayState,
-                        recentProjects = recentProjects,
-                        onOpenProject = onOpenProject,
                         onOpenMishkatHub = onMishkatHub,
                         onOpenAzkar = onAzkar,
                         onOpenMushaf = onOpenMushaf,
@@ -557,56 +385,18 @@ fun SpatialCommandHomeScreen(
                         onOpenQuranVerse = onOpenQuranVerse,
                         onOpenHadith = onOpenHadith,
                         onOpenLibraryBook = onOpenLibraryBook,
-                        onOpenReel = onOpenReel,
-                        onOpenCreator = onOpenCreator,
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    SpatialWarpCreationHub(
-                        quickPromptText = quickPromptText,
-                        onQuickPromptChange = { quickPromptText = it },
-                        isRecordingVoice = isRecordingVoice,
-                        onStartVoice = { micPermissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO) },
-                        onStopVoice = {
-                            isRecordingVoice = false
-                            val file = recorderHelper.stopRecording()
-                            if (file != null && file.exists() && file.length() > 0L) {
-                                Toast.makeText(context, Translator.tr("تم التقاط التسجيل بنجاح! جاري بدء المشروع..."), Toast.LENGTH_SHORT).show()
-                                onNewProjectWithAudio(null, file.absolutePath)
-                            }
-                        },
-                        onIgnite = {
-                            if (isRecordingVoice) {
-                                Toast.makeText(context, Translator.tr("أوقف التسجيل أولاً قبل بدء المشروع"), Toast.LENGTH_SHORT).show()
-                            } else if (quickPromptText.isNotBlank()) {
-                                onNewProject(quickPromptText.trim())
-                            } else {
-                                onStudioGateway()
-                            }
-                        },
-                        isDeveloper = isDeveloper
-                    )
 
-                    if (onRestoreWorkspaceDraft != null) {
-                        val autoSaveStatus by WorkspaceAutoSaveManager.status.collectAsState()
-                        if (autoSaveStatus.hasRecoverableDraft) {
-                            Spacer(modifier = Modifier.height(12.dp))
-                            SpatialDraftRestoreCard(
-                                snippet = autoSaveStatus.draftSnippet,
-                                onRestore = onRestoreWorkspaceDraft,
-                                onDismiss = { scope.launch { WorkspaceAutoSaveManager.clearAiDraft() } }
-                            )
-                        }
-                    }
 
                     Spacer(modifier = Modifier.height(16.dp))
 
                     SpatialSectorTabs(
                         selectedSector = selectedSector,
                         onSectorSelected = { selectedSector = it },
-                        recentCount = recentProjects.size
                     )
 
                     Spacer(modifier = Modifier.height(12.dp))
@@ -623,47 +413,15 @@ fun SpatialCommandHomeScreen(
                         label = "SectorContentAnimation"
                     ) { sector ->
                         when (sector) {
-                            0 -> SpatialStudiosSector(
-                                onStudioGateway = onStudioGateway,
-                                onReels = onReels,
-                                onProEditor = onProEditor,
-                                onMoneyPrinterTurbo = onMoneyPrinterTurbo,
-                                onVoiceStudio = onVoiceStudio,
-                                onPhotoStudio = onPhotoStudio,
-                                onYouTubeStudio = onYouTubeStudio,
-                                onTeleprompter = onTeleprompter,
-                                onVideoStyleCloner = onVideoStyleCloner,
-                                onStyleSelection = onStyleSelection,
-                                onMediaBrowser = onMediaBrowser,
-                                isDeveloper = isDeveloper
-                            )
                             1 -> SpatialIslamicSuiteSector(
-                                onHadithStudio = onHadithStudio,
                                 onIslamicLibrary = onIslamicLibrary,
                                 onAzkar = onAzkar,
                                 onPrayerTimes = onPrayerTimes,
                                 onScholarBiographies = onScholarBiographies,
                                 onKnowledgeHub = onKnowledgeHub,
-                                isDeveloper = isDeveloper
                             )
                             2 -> SpatialAiEnginesSector(
                                 onAiAssistant = onAiAssistant,
-                                onContentGuard = onContentGuard,
-                                onAudioLibrary = onAudioLibrary,
-                                onNavigateToTasteProfile = onNavigateToTasteProfile,
-                                onLeaderboard = onLeaderboard,
-                                onRewards = onRewards,
-                                onPremiumUpgrade = onPremiumUpgrade,
-                                onViewApiDocs = onViewApiDocs,
-                                onDeveloperDashboard = onDeveloperDashboard,
-                                isAdmin = isAdmin,
-                                isDeveloper = isDeveloper
-                            )
-                            3 -> SpatialProjectsSector(
-                                recentProjects = recentProjects,
-                                onOpenProject = onOpenProject,
-                                onViewProjects = onViewProjects,
-                                onNewProject = { onNewProject(null) }
                             )
                         }
                     }
@@ -718,9 +476,7 @@ private fun SpatialHudTopBar(
     onViewSettings: () -> Unit,
     onViewNotifications: () -> Unit,
     onViewProfile: () -> Unit,
-    onDeveloperDashboard: () -> Unit,
     onViewDownloads: () -> Unit,
-    isAdmin: Boolean,
     networkStatus: ConnectivityObserver.Status,
     unreadNotifications: Int = 0
 ) {
@@ -795,19 +551,6 @@ private fun SpatialHudTopBar(
                 modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (isAdmin) {
-                    IconButton(
-                        onClick = onDeveloperDashboard,
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.Terminal,
-                            contentDescription = "لوحة المطور",
-                            tint = theme.destructive,
-                            modifier = Modifier.size(19.dp)
-                        )
-                    }
-                }
 
                 IconButton(
                     onClick = onViewDownloads,
@@ -886,9 +629,7 @@ private fun SpatialSpiritualBeacon(
     selectedCity: CityLocation,
     onOpenCitySelector: () -> Unit,
     onPrayerTimes: () -> Unit,
-    onHadithStudio: () -> Unit,
     onAzkar: () -> Unit,
-    isDeveloper: Boolean = false
 ) {
     val theme = QabasTheme.current
     AppleCard(
@@ -1029,26 +770,6 @@ private fun SpatialSpiritualBeacon(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (isDeveloper) {
-                    Surface(
-                        onClick = onHadithStudio,
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 44.dp),
-                        shape = RoundedCornerShape(10.dp),
-                        color = theme.primary.copy(alpha = 0.12f)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.AutoStories, contentDescription = null, tint = theme.primary, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("الحديث الشريف", color = theme.primary, fontFamily = CairoFont, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        }
-                    }
-                }
 
                 Surface(
                     onClick = onAzkar,
@@ -1127,14 +848,11 @@ private fun SpatialDraftRestoreCard(
 private fun SpatialSectorTabs(
     selectedSector: Int,
     onSectorSelected: (Int) -> Unit,
-    recentCount: Int
 ) {
     val theme = QabasTheme.current
     val sectors = listOf(
-        Triple(0, "الاستوديوهات", Icons.Default.VideoCameraBack),
         Triple(1, "مِشكاة الهُدى", Icons.Default.Mosque),
         Triple(2, "الأدوات والذكاء", Icons.Default.Psychology),
-        Triple(3, "مشاريعي ($recentCount)", Icons.Default.FolderSpecial)
     )
 
     LazyRow(
