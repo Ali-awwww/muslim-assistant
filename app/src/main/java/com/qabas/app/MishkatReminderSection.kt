@@ -211,7 +211,7 @@ fun MishkatReminderCard() {
                     Text(
                         text = published.quoteText
                             .replace("، ", "،\n")
-                            .replace("محطَّ نحس ", "محطَّ نحس\n")
+                            .replace("محطَّ نحس ", "محطَّ نحس\n")
                             .replace("\\n", "\n"),
                         color = theme.textPrimary,
                         fontFamily = AmiriFont,
