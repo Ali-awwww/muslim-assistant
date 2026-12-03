@@ -313,6 +313,96 @@ fun providerShortName(provider: DetectedProvider): String {
 /**
  * هل الفريق مهيأ فعلاً؟ يلزم قائد واحد مفعّل + مساعد واحد مفعّل على الأقل.
  */
+// ─── جولة إصلاح v1.4.0 (B7) ─── نُقل حرفياً من ملف محذوف كان يعرّف هذا الرمز وحده ───
+// المصدر: MultiModelAgentOrchestrator.kt المحذوف (أسطر 24–110).
+/** إعدادات مشارك واحد في فريق الوكيل */
+data class AgentTeamMember(
+    val id: String,                  // معرف فريد داخل الفريق
+    val displayName: String,          // اسم عرض عربي
+    val provider: DetectedProvider,   // المزود
+    val modelId: String,             // اسم النموذج
+    val role: AgentTeamRole,         // الدور (قائد/مساعد/مدقق)
+    val rank: Int = 0,               // الرتبة — رقم أصغر = أعلى سلطة
+    val enabled: Boolean = true,
+    val customInstruction: String = "" // تعليمات تخصيص اختيارية (مهمة العضو/أسلوبه)
+)
+
+enum class AgentTeamRole(val label: String) {
+    LEADER("قائد 👑"),
+    EXECUTOR("منفّذ ⚙️"),
+    REVIEWER("مراجع 🛡️")
+}
+
+/** خطة عمل مُنتجة من النموذج القائد */
+data class LeaderPlan(
+    val overallTask: String,
+    val subtasks: List<LeaderSubtask>,
+    val rationale: String = ""
+)
+
+data class LeaderSubtask(
+    val id: String,
+    val title: String,
+    val description: String,
+    val assigneeMemberId: String,   // معرف العضو المكلف بهذه المهمة الفرعية
+    val dependsOn: List<String> = emptyList(), // معرفات المهام الفرعية التي يجب إكمالها أولاً
+    val plan: String = "",          // 🔑 خطة التنفيذ المفصّلة التي يكتبها القائد للمنفذ
+    val acceptance: String = "",     // 🔑 معايير القبول/التحقق التي يقيس بها القائد جودة المخرج
+    val targetFiles: List<String> = emptyList() // 🔑 الملفات المستهدفة التي يحددها القائد
+)
+
+/** نتيجة مشارك واحد */
+data class MemberRunResult(
+    val memberId: String,
+    val role: AgentTeamRole,
+    val rank: Int,
+    val subtaskId: String = "",     // 🔑 معرف المهمة الفرعية المرتبطة
+    val outputText: String = "",
+    val latencyMs: Long = 0,
+    val isSuccess: Boolean = false,
+    val errorMessage: String? = null,
+    val tokensUsed: Int = 0
+)
+
+/** نتيجة تشغيل الفريق (تقرير شامل) */
+data class MultiModelRunReport(
+    val overallPrompt: String,
+    val team: List<AgentTeamMember>,
+    val leaderPlan: LeaderPlan? = null,
+    val memberResults: List<MemberRunResult> = emptyList(),
+    val leaderSynthesis: String = "",
+    val totalLatencyMs: Long = 0,
+    val overallSuccess: Boolean = false,
+    val warnings: List<String> = emptyList(),
+    // الدفع حكر على القائد وبإذن المستخدم: تُستخرج حصراً من خلاصته، ومخرجات
+    // المساعدين نتائج تُسلَّم للقائد فقط ولا تتحول لدفع أبداً.
+    val pushRequested: Boolean = false,
+    val leaderDiffs: List<FileDiff> = emptyList(),
+    val preflight: TeamPreflight = TeamPreflight(ready = true, source = "تخطي")
+)
+
+/**
+ * حدث خطوة حي من الـOrchestrator إلى الواجهة (بثّ مباشر أثناء تنفيذ الفريق).
+ * key ثابت لكل خطوة فيُحدَّث نفس السطر من «جارية» إلى «منتهية» بدل تكراره.
+ */
+data class TeamStepEvent(
+    val key: String,
+    val title: String,
+    val description: String = "",
+    val toolName: String = "",
+    val isRunning: Boolean,
+    val isSuccess: Boolean = true,
+    val outputSnippet: String = ""
+)
+
+/** نموذج مطلوبات البدء: ما يلزم قبل أن يعمل الفريق */
+data class TeamPreflight(
+    val ready: Boolean,
+    val missing: List<String> = emptyList(),
+    val questions: List<String> = emptyList(),
+    val source: String = ""
+)
+
 fun isTeamConfigured(team: List<AgentTeamMember>): Boolean {
     val enabled = team.filter { it.enabled && it.provider != DetectedProvider.NONE }
     val leaders = enabled.count { it.role == AgentTeamRole.LEADER }
