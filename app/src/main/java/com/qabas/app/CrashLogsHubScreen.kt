@@ -146,19 +146,6 @@ fun CrashLogsHubScreen(
     var activeBreadcrumbs by remember { mutableStateOf("") }
     var liveTelemetry by remember { mutableStateOf<SystemLiveTelemetry?>(null) }
 
-    // Defence in depth: this screen is also reachable through health/navigation routes.
-    val crashTelemetryAccessAllowed = remember(supabaseAuthUser) { AdminGuard.isCrashTelemetryAccessAllowed() }
-    if (!crashTelemetryAccessAllowed) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("هذا المركز مخصص للمطورين فقط", color = MaterialTheme.colorScheme.onSurface)
-                if (onBack != null) {
-                    TextButton(onClick = onBack) { Text("رجوع") }
-                }
-            }
-        }
-        return
-    }
 
     // Zip export launcher
     val exportZipLauncher = rememberLauncherForActivityResult(
@@ -1706,5 +1693,327 @@ private fun buildHighlightedStack(rawStack: String): AnnotatedString {
             }
             append("\n")
         }
+    }
+}
+
+// ─── نموذج سجل الأعطال (جولة إصلاح v1.4.0، B6) ───
+// نُقل حرفياً من DeveloperDashboardScreen.kt المحذوفة (كانت تعرّف هذه الرموز
+// وحدها في الشجرة) إلى هذه الشاشة الباقية التي تستعملها كلها.
+// تصحيح لادعاء البناء الأول بأن الشاشة «تبقى»: كانت تستعمل نموذجاً مات مع
+// لوحة المطوّر فلا تُترجم؛ النقل هنا هو ما يجعلها تبقى فعلاً.
+// ملاحظة: QabasCrashGuard يحوي CrashDiagnosis متداخلة خاصة به (حقول مختلفة)
+// وfirstAppFrame خاصاً يأخذ Throwable — لا يغنيان عن هذين التعريفين العلويين.
+data class CrashLogFile(
+    val fileName: String,
+    val timestampMs: Long,
+    val thread: String,
+    val exceptionLine: String,
+    val fullStack: String
+)
+
+fun loadCrashLogs(context: Context): List<CrashLogFile> {
+    return try {
+        val dir = File(context.filesDir, "crash_logs")
+        if (!dir.exists()) return emptyList()
+        dir.listFiles()
+            ?.filter { it.name.startsWith("crash_") && it.name.endsWith(".txt") }
+            ?.sortedByDescending { it.lastModified() }
+            ?.map { file ->
+                val content = runCatching { file.readText() }.getOrElse { "" }
+                val thread = content.lineSequence()
+                    .firstOrNull { it.startsWith("Thread:") }
+                    ?.removePrefix("Thread:")
+                    ?.trim() ?: "غير معروف"
+                // استخراج أول سطر "Caused by:" أو أول سطر Exception/Error بعد رأس الملف.
+                // السابق كان يلتقط سطراً داخل stack بدلاً من رأس الاستثناء.
+                val exceptionLine = run {
+                    val lines = content.lineSequence().toList()
+                    val causedBy = lines.firstOrNull { it.trim().startsWith("Caused by:") }?.trim()
+                    if (causedBy != null) {
+                        causedBy
+                    } else {
+                        val headerEnd = lines.indexOfFirst { it.startsWith("Thread:") }.let { if (it == -1) 0 else it + 1 }
+                        lines.drop(headerEnd)
+                            .firstOrNull { l ->
+                                val t = l.trim()
+                                t.startsWith("java.") || t.startsWith("kotlin.") ||
+                                t.startsWith("android.") || t.startsWith("androidx.") ||
+                                (t.contains("Exception:") || t.contains("Error:"))
+                            }
+                            ?.trim().orEmpty()
+                    }
+                }
+                CrashLogFile(
+                    fileName = file.name,
+                    timestampMs = file.lastModified(),
+                    thread = thread,
+                    exceptionLine = exceptionLine,
+                    fullStack = content
+                )
+            }
+            ?: emptyList()
+    } catch (e: Exception) {
+        emptyList()
+    }
+}
+
+/**
+ * يلتقط أول إطار فعلي من تطبيق `com.qabas.app` داخل الـ stack (تجاهل أطر Android/Kotlin/Java).
+ * يعود بنص مثل "QuranDataProvider.kt:loadTafsir" أو "غير معروف" لو لم يُعثر.
+ */
+fun firstAppFrame(fullStack: String): String {
+    return fullStack.lineSequence()
+        .firstOrNull { line ->
+            val t = line.trim()
+            t.startsWith("at com.qabas.app.") && ".kt:" in t
+        }
+        ?.trim()
+        ?.removePrefix("at ")
+        ?.take(160)
+        ?: "غير معروف"
+}
+
+/**
+ * نوع مبسّط من CrashLogFile يُجمّع حسب عائلة الخطأ (NullPointerException, OOM, ...).
+ * مفيد لتجميع "أكثر 5 أخطاء تكراراً" في الواجهة.
+ */
+data class CrashGroup(val type: String, val count: Int, val latestMs: Long, val sample: CrashLogFile)
+
+fun groupCrashesByType(crashes: List<CrashLogFile>): List<CrashGroup> {
+    fun family(raw: String): String {
+        val s = raw.trim()
+        // أول كلمة/معرّف Java بين كلمات مفصولة بـ : أو قبلها
+        val regex = Regex("(java|kotlin|androidx|android|com)\\.[\\w.$]+(?:Exception|Error)")
+        val m = regex.find(s)
+        if (m != null) {
+            val simple = m.value.substringAfterLast('.')
+            // Inner-class exceptions: java.net.Foo$BarException -> BarException
+            return if (simple.contains('$')) simple.substringAfterLast('$') else simple
+        }
+        // fallback: اقطع قبل أول ":" أو "("
+        val cutAt = listOf(':', '(').firstOrNull { s.contains(it) } ?: return s
+        return s.substringBefore(cutAt).trim().take(40)
+    }
+    return crashes
+        .groupBy { family(it.exceptionLine.ifBlank { "غير مصنّف" }) }
+        .map { (type, list) ->
+            CrashGroup(
+                type = type,
+                count = list.size,
+                latestMs = list.maxOf { it.timestampMs },
+                sample = list.maxByOrNull { it.timestampMs } ?: list.first()
+            )
+        }
+        .sortedWith(compareByDescending<CrashGroup> { it.count }.thenByDescending { it.latestMs })
+}
+
+/** يصدر كل ملفات crash_logs إلى crash_logs_export.zip في Downloads. */
+class CrashDiagnosis(
+    val why: String,
+    val how: String,
+    val fix: String
+)
+
+fun diagnoseCrash(crash: CrashLogFile): CrashDiagnosis {
+    val raw = crash.fullStack
+    val full = raw.lowercase()
+    val exc = crash.exceptionLine.lowercase()
+    val topFrame = firstAppFrame(raw)
+
+    // ─── قاعدة روابط خادم المسلم الشائعة ───
+    fun codeHint(): String = when {
+        "qurandataprovider" in full -> "في QuranDataProvider.kt — قسم تحميل القرآن/التفسير"
+        "qabasbrainviewmodel" in full -> "في QabasBrainViewModel.kt — منطق الذكاء المركزي"
+        "supabaseservices" in full || "cloudservices" in full -> "في طبقة Supabase/Cloud — المزامنة السحابية"
+        "brollengine" in full -> "في BRollEngine.kt — محرك B-Roll/الخلفيات البرمجية"
+        "appselfdoctor" in full -> "في AppSelfDoctor.kt — فحوصات الصحة الذاتية"
+        "qabascrashguard" in full -> "في QabasCrashGuard.kt — حارس الانهيارات نفسه"
+        "mainactivity" in full -> "في MainActivity.kt — الجذر/التنقل"
+        "developerdashboardscreen" in full -> "في DeveloperDashboardScreen.kt — لوحة المطور"
+        "realservices" in full -> "في RealServices.kt — خدمات Gemini/AI الحقيقية"
+        "socialaccountmanager" in full -> "في SocialAccountManager.kt — حسابات التواصل"
+        "settingsscreen" in full -> "في SettingsScreen.kt — الإعدادات"
+        else -> ""
+    }
+
+    val locationHint = if (topFrame != "غير معروف") "الموقع: $topFrame" else ""
+
+    fun diag(why: String, how: String, fix: String): CrashDiagnosis =
+        CrashDiagnosis(why = why, how = how, fix = fix)
+
+    return when {
+        // ─── انهيارات الذاكرة ───
+        "outofmemoryerror" in exc || ("outofmemory" in exc && "error" in exc) || "could not allocate" in full ->
+            diag(
+                why = "نفاد الذاكرة (OutOfMemoryError) أثناء معالجة بيانات ضخمة دفعة واحدة. $locationHint",
+                how = "حدث غالباً في استخراج الإطارات، تحميل الأصول، أو دمج الفيديو. ${codeHint()} تأكد من أن المعالجة تستخدم streaming بدل listInMemory.",
+                fix = "أغلق التطبيقات الخلفية، جرّب فكرة أقصر، وإن تكرر حدّث الحارس على نقاط التحويل لـ flow/chunked بدل listOf."
+            )
+
+        // ─── Coroutines ───
+        "cancellationexception" in exc ->
+            diag(
+                why = "إلغاء متوقّع من Coroutines (لن يحتاج إصلاحاً عادةً). $locationHint",
+                how = "حدث عند إغلاق شاشة/إلغاء scope بشكل طبيعي؛ Kotlin يلقيها لإيقاف الـ job.",
+                fix = "تجاهلها — ليست انهياراً فعلياً. لو ظهرت بكثرة في main thread فتحقق من Scope lifetime."
+            )
+
+        // ─── FFmpeg ───
+        "arthenica" in full || "ffmpegkit" in full || ("ffmpeg" in full && "rc=" in full) ->
+            diag(
+                why = "فشل FFmpegKit أثناء ترميز/دمج الفيديو. $locationHint",
+                how = "الأسباب: صيغة غير مدعومة، نقص مساحة، أو خطأ في وسائط الإدخال. ${codeHint()}",
+                fix = "تحقق من المساحة الحرة، استخدم فيديو أقصر، أعد المحاولة؛ إن تكرر أرسل السجل الكامل من لوحة المطور."
+            )
+
+        // ─── NullPointerException ───
+        "nullpointerexception" in exc || "nullpointer" in exc || "kotlinnullpointer" in exc ->
+            diag(
+                why = "مرجع Null في مسار غير محصّن. $locationHint",
+                how = "استدعت دالة كائناً لم يُملأ (Lazy init فشل، أو nullable لم يُتحقق منه). ${codeHint()}",
+                fix = "أعد المحاولة لإعادة إنشاء الكائنات؛ إن تكرر أضف ?. أو ?: في النقطة المحددة وأرسل السباك للمطور."
+            )
+
+        // ─── IllegalStateException ───
+        "illegalstateexception" in exc ->
+            diag(
+                why = "حالة كائن غير صحيحة (مثلاً: استدعاء دالة قبل التهيئة). $locationHint",
+                how = "${codeHint()} استدعاء على كائن لم يكتمل إنشاؤه أو تم إغلاقه.",
+                fix = "تحقق من ترتيب التهيئة؛ إن تكرر شارك السباك — غالباً يحتاج StateFlow بدل lateinit."
+            )
+
+        // ─── IllegalArgumentException ───
+        "illegalargumentexception" in exc ->
+            diag(
+                why = "معامل غير صالح مرّ لدالة. $locationHint",
+                how = "${codeHint()} قيمة خارج النطاق المتوقع (URL خاطئ، index سالب، URI فارغ).",
+                fix = "أعد المحاولة بمدخل مختلف؛ إن تكرر شارك السباك لإضافة requireNotNull/require() حارس."
+            )
+
+        // ─── NoSuchMethod / NoClassDefFoundError ───
+        "nosuchmethoderror" in exc || "nosuchmethod" in full ->
+            diag(
+                why = "استدعاء دالة غير موجودة في وقت التشغيل (عدم تطابق إصدارات). $locationHint",
+                how = "تعارض بين ProGuard/R8 أو بين مكتبات بنسختين مختلفتين (مثلاً Coil + Compose).",
+                fix = "نظّف caches Gradle (.gradle/caches)، أعد البناء بـ clean. إن تكرر أضف keep rules في proguard-rules.pro."
+            )
+        "noclassdeffounderror" in exc || "classnotfound" in exc ->
+            diag(
+                why = "كلاس غير موجود وقت التشغيل. $locationHint",
+                how = "تعارض حزم أو dexing (multi-dex لم يُفعّل، أو proguard حذف كلاساً مطلوباً).",
+                fix = "نظّف caches وأعد البناء؛ إن تكرر فعّل multiDexEnabled وأضف قواعد ProGuard للكلاسات المعنية."
+            )
+
+        // ─── StackOverflowError ───
+        "stackoverflowerror" in exc ->
+            diag(
+                why = "تجاوز عمق الـ Stack (استدعاء ذاتي لا نهائي). $locationHint",
+                how = "${codeHint()} تكرار لا نهائي — غالباً JSON يحتوي على self-reference أو render متكرر.",
+                fix = "أعد المحاولة بمدخل أقصر/أبسط؛ إن تكرر أضف depth-limit أو tailrec."
+            )
+
+        // ─── SQLite ───
+        "sqlite" in exc || "sqlexception" in exc ->
+            diag(
+                why = "فشل قاعدة بيانات SQLite المحلية. $locationHint",
+                how = "تلف ملف DB أو قفل من عملية أخرى أو امتلاء التخزين.",
+                fix = "احذف cache التطبيق من الإعدادات، أعد التشغيل؛ إن تكرر شارك السجل."
+            )
+
+        // ─── JSON ───
+        "jsonsyntax" in full || "jsonparse" in full || "jsonexception" in exc || "org.json" in full ->
+            diag(
+                why = "استجابة JSON تالفة من خدمة AI/سحابية. $locationHint",
+                how = "Gemini/Supabase أحياناً يخرجان نصاً غير JSON أو باقتطاع. ${codeHint()}",
+                fix = "أعد المحاولة؛ إن تكرر أرسل الخام للمطور لتحصين parser."
+            )
+
+        // ─── Compose ───
+        "compose" in full && ("key" in full || "compositionlocal" in full || "infinite" in full) ->
+            diag(
+                why = "خطأ في شجرة Compose. $locationHint",
+                how = "${codeHint()} مفتاح مكرّر أو CompositionLocal مفقود أو recurse في layout.",
+                fix = "أعد فتح الشاشة المعنية؛ إن تكرر شارك السباك."
+            )
+
+        // ─── Coil / Image ───
+        "coil" in full || "imagedecoder" in full ->
+            diag(
+                why = "فشل تحميل/فك ترميز صورة. $locationHint",
+                how = "صورة تالفة، صيغة غير مدعومة، أو امتلاء الذاكرة المؤقتة.",
+                fix = "أعد المحاولة بعد مسح cache الصور؛ إن تكرر استبدلها بصيغة JPG."
+            )
+
+        // ─── Gemini / AI ───
+        "gemini" in exc || "com.google.ai" in full || "generativelanguage" in full || "api key" in full ->
+            diag(
+                why = "مفتاح Gemini مفقود/منتهٍ/مرفوض. $locationHint",
+                how = "حدث أثناء تحليل الفكرة، توليد السكربت، أو تطبيق الأسلوب. ${codeHint()}",
+                fix = "افتح الإعدادات وتحقق من المفتاح (يبدأ بـ AIzaSy)، أو أضف مفتاحاً جديداً من aistudio.google.com."
+            )
+
+        // ─── شبكة ───
+        "socket" in exc || "connectexception" in exc || "unknownhost" in exc || "timeout" in exc || "ssl" in exc ->
+            diag(
+                why = "انقطاع الشبكة أو حجب الاتصال. $locationHint",
+                how = "حدث أثناء جلب وسائط، استدعاء AI، أو مزامنة سحابية. ${codeHint()}",
+                fix = "تحقق من الإنترنت؛ التطبيق يعمل بدون مفاتيح عبر الخلفيات البرمجية والنطق المدمج."
+            )
+
+        // ─── Pixabay ───
+        "pixabay" in exc ->
+            diag(
+                why = "فشل جلب B-Roll من Pixabay. $locationHint",
+                how = "مفتاح غير صالح أو رفض عن بُعد. ${codeHint()}",
+                fix = "تحقق من مفتاح Pixabay؛ التطبيق يتحول تلقائياً للخلفيات البرمجية."
+            )
+
+        // ─── TTS ───
+        "texttospeech" in exc ->
+            diag(
+                why = "فشل محرك توليد الصوت. $locationHint",
+                how = "${codeHint()} نقص مفتاح، انقطاع خدمة، أو عدم تثبيت أصوات محلية.",
+                fix = "سيتحول التطبيق للنطق المدمج تلقائياً؛ تأكد من تثبيت أصوات عربية على جهازك."
+            )
+
+        // ─── Security ───
+        "securityexception" in exc || "permission denial" in exc ->
+            diag(
+                why = "رفض إذن من نظام Android. $locationHint",
+                how = "${codeHint()} طلب إذن (كاميرا/تخزين/مايك) قبل منحه فعلياً.",
+                fix = "منح الإذن من إعدادات الجهاز → التطبيقات → خادم المسلم → الأذونات."
+            )
+
+        // ─── ClassCast ───
+        "classcastexception" in exc ->
+            diag(
+                why = "تحويل نوع غير صالح. $locationHint",
+                how = "كائن نوعه الفعلي لا يطابق النوع المُفترض — غالباً نتيجة دالة ترجع Any? بدون فحص.",
+                fix = "أعد المحاولة؛ إن تكرر شارك السباك — غالباً يحتاج safe cast أو instanceof."
+            )
+
+        // ─── ConcurrentModification ───
+        "concurrentmodification" in exc ->
+            diag(
+                why = "تعديل قائمة أثناء التكرار عليها. $locationHint",
+                how = "${codeHint()} for-loop على List تتم كتابتها من coroutine آخر في نفس الوقت.",
+                fix = "أعد المحاولة؛ إن تكرر استبدل بـ CopyOnWriteArrayList أو synchronized."
+            )
+
+        // ─── Supabase / Cloud ───
+        "supabase" in full || "retrofit" in full || "okhttp" in full ->
+            diag(
+                why = "خطأ في طبقة Supabase/Retrofit السحابية. $locationHint",
+                how = "${codeHint()} مزامنة المستخدمين/المشاريع/الإحصائيات.",
+                fix = "تحقق من الاتصال؛ التطبيق يتدهور للوضع المحلي بأمان عند غياب الخادم."
+            )
+
+        // ─── default ───
+        else ->
+            diag(
+                why = "استثناء غير مصنَّف بعد. $locationHint",
+                how = "${codeHint()} إذا ظهر متكرراً أضف قاعدة جديدة في diagnoseCrash (DeveloperDashboardScreen.kt).",
+                fix = "انسخ السباك وأرسله للمطور لتوسيع التشخيص."
+            )
     }
 }
