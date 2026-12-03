@@ -258,7 +258,6 @@ object ApiKeyValidator {
 
                     if (response.isSuccessful) {
                         SystemLogsManager.addLog("SUCCESS", "مفتاح Pixabay API متصل وسليم (Media Library - 200 OK)", ThemeSuccess)
-
                         return@withContext KeyValidationResult(
                             isValid = true,
                             summary = "متصل بالسيرفر ✅ (Pixabay Media جاهز وفعال)",
@@ -516,6 +515,7 @@ object ApiKeyValidator {
                 suggestedFix = "تأكد من تشغيل الواي فاي / بيانات الهاتف ثم اضغط على زر الفحص مجدداً."
             )
         }
+    }
 
-        
+
 }
