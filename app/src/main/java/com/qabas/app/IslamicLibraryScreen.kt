@@ -43,7 +43,6 @@ import java.util.Locale
 @Composable
 fun IslamicLibraryScreen(
     onBack: () -> Unit,
-    onNavigateToVideoCreation: (quoteText: String) -> Unit = {},
     // فتح كتاب أو حديث محدد من رابط بحث عميق (الدفعة 5 — الجزء C).
     // معرّف غير معروف يُتجاهل وتُعرض المكتبة كما هي — لا يُفتح مكان خاطئ.
     initialBookId: String? = null,
@@ -129,7 +128,6 @@ fun IslamicLibraryScreen(
             initialBookType = activeSahihBookType!!,
             initialHadithId = initialHadithId ?: activeSahihHadithId,
             onBack = { activeSahihBookType = null; activeSahihHadithId = null },
-            onNavigateToVideoCreation = onNavigateToVideoCreation,
             onOpenFullBook = { bookType ->
                 activeSahihBookType = bookType
                 openFullSahihBook = true
@@ -346,16 +344,6 @@ fun IslamicLibraryScreen(
                                     }
                                 }
 
-                                TextButton(
-                                    onClick = {
-                                        onNavigateToVideoCreation("$dailyCapsuleText — $dailyCapsuleSource")
-                                    },
-                                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                                ) {
-                                    Icon(Icons.Default.MovieCreation, contentDescription = null, tint = theme.primary, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("صناعة فيديو", color = theme.primary, fontFamily = CairoFont, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                }
                             }
 
                             Spacer(modifier = Modifier.height(8.dp))
@@ -730,11 +718,6 @@ fun IslamicLibraryScreen(
                                     activeBookForReading = book
                                 }
                             },
-                            onReelDirect = {
-                                val firstSection = book.chapters.firstOrNull()?.sections?.firstOrNull()
-                                val quote = firstSection?.wisdomCapsule?.ifBlank { firstSection.keyRuleOrBenefit } ?: book.description
-                                onNavigateToVideoCreation(quote)
-                            }
                         )
                     }
                 }
@@ -763,12 +746,6 @@ fun IslamicLibraryScreen(
                 activeBookReadingPosition = null
                 readingStatesVersion++
             },
-            onConvertToReel = { quote ->
-                activeBookForReading = null
-                activeBookReadingPosition = null
-                readingStatesVersion++
-                onNavigateToVideoCreation(quote)
-            }
         )
     }
 
@@ -879,7 +856,6 @@ fun InteractiveBookReaderDialog(
     initialSectionIndex: Int = 0,
     onPositionChanged: ((chapterIndex: Int, sectionIndex: Int) -> Unit)? = null,
     onDismiss: () -> Unit,
-    onConvertToReel: (quoteText: String) -> Unit
 ) {
     val context = LocalContext.current
     val theme = QabasTheme.current
@@ -1407,21 +1383,6 @@ fun InteractiveBookReaderDialog(
                                 }
                             }
 
-                            Button(
-                                onClick = {
-                                    val reelText = if (currentSection.wisdomCapsule.isNotBlank()) currentSection.wisdomCapsule
-                                    else if (currentSection.keyRuleOrBenefit.isNotBlank()) currentSection.keyRuleOrBenefit
-                                    else currentSection.content.take(160)
-                                    onConvertToReel(reelText)
-                                },
-                                modifier = Modifier.heightIn(min = 48.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = theme.primary, contentColor = theme.onPrimary),
-                                shape = RoundedCornerShape(12.dp)
-                            ) {
-                                Icon(Icons.Default.MovieCreation, contentDescription = null, modifier = Modifier.size(17.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("تحويل إلى فيديو", fontFamily = CairoFont, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
-                            }
                         }
                     }
                 }
@@ -1459,7 +1420,6 @@ fun IslamicBookCard(
     isBookmarked: Boolean = false,
     onToggleBookmark: (() -> Unit)? = null,
     onOpenReader: () -> Unit,
-    onReelDirect: () -> Unit
 ) {
     val theme = QabasTheme.current
     AppleCard(onClick = onOpenReader) {
@@ -1624,18 +1584,6 @@ fun IslamicBookCard(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = onReelDirect,
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = theme.primary),
-                        border = BorderStroke(1.dp, theme.primary.copy(alpha = 0.5f)),
-                        shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Icon(Icons.Default.MovieCreation, contentDescription = null, modifier = Modifier.size(15.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("فيديو", fontFamily = CairoFont, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                    }
 
                     Button(
                         onClick = onOpenReader,
