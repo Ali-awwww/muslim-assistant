@@ -70,10 +70,6 @@ data class AssistantSuggestionCategory(
 @Composable
 fun AIAssistantScreen(
     onBack: () -> Unit,
-    onCreateProjectFromScript: (String) -> Unit = {},
-    onCreateProjectFromScriptWithAudio: (String, String?) -> Unit = { script, _ ->
-        onCreateProjectFromScript(script)
-    }
 ) {
     BackHandler { onBack() }
     val theme = QabasTheme.current
@@ -223,25 +219,6 @@ fun AIAssistantScreen(
     )
 
     // مسجل الصوت السريع
-    val recorderHelper = remember { AudioRecorderHelper(context) }
-    var isRecordingAudio by remember { mutableStateOf(false) }
-    val micLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            val ok = recorderHelper.startRecording()
-            if (ok) {
-                isRecordingAudio = true
-                Toast.makeText(context, "بدأ الالتقاط الصوتي... تحدث بفكرتك 🎙️", Toast.LENGTH_SHORT).show()
-            }
-        } else {
-            Toast.makeText(context, "يلزم إذن الميكروفون للالتقاط الصوتي", Toast.LENGTH_SHORT).show()
-        }
-    }
-    DisposableEffect(Unit) {
-        onDispose { recorderHelper.release() }
-    }
-
     fun sendMessage(textToSend: String) {
         if (textToSend.isBlank() || isTyping) return
         messages.add(Pair(false, textToSend))
@@ -854,8 +831,7 @@ fun AIAssistantScreen(
                                                 val clip = ClipData.newPlainText("نص خادم المسلم", msg.second)
                                                 clipboard?.setPrimaryClip(clip)
 
-                                                onCreateProjectFromScript(msg.second)
-                                                Toast.makeText(context, "جاري تحويل السكريبت إلى استوديو المونتاج 🎬✨", Toast.LENGTH_LONG).show()
+                                                Toast.makeText(context, "تم نسخ السكريبت", Toast.LENGTH_SHORT).show()
                                             },
                                             color = primaryColor.copy(alpha = 0.22f),
                                             shape = CutCornerShape(6.dp),
@@ -865,9 +841,9 @@ fun AIAssistantScreen(
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                Icon(Icons.Default.Movie, contentDescription = "Video", tint = primaryColor, modifier = Modifier.size(12.dp))
+                                                Icon(Icons.Default.ContentCopy, contentDescription = "نسخ", tint = primaryColor, modifier = Modifier.size(12.dp))
                                                 Spacer(modifier = Modifier.width(4.dp))
-                                                Text("إنشاء فيديو 🎬", color = primaryColor, fontSize = 11.sp, fontFamily = CairoFont, fontWeight = FontWeight.Bold)
+                                                Text("نسخ السكريبت", color = primaryColor, fontSize = 11.sp, fontFamily = CairoFont, fontWeight = FontWeight.Bold)
                                             }
                                         }
 
@@ -892,24 +868,6 @@ fun AIAssistantScreen(
                                     }
                                 } else {
                                     Spacer(modifier = Modifier.height(4.dp))
-                                    Surface(
-                                        onClick = {
-                                            onCreateProjectFromScript(msg.second)
-                                            Toast.makeText(context, "جاري تحويل فكرتك إلى مشروع مونتاج جديد 🎬", Toast.LENGTH_SHORT).show()
-                                        },
-                                        color = theme.cardSurface,
-                                        shape = CutCornerShape(6.dp),
-                                        border = BorderStroke(0.6.dp, primaryColor.copy(alpha = 0.4f))
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Icon(Icons.Default.AddCircleOutline, contentDescription = null, tint = primaryColor, modifier = Modifier.size(11.dp))
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text("بدء مشروع بهذه الفكرة", color = primaryColor, fontSize = 10.5.sp, fontFamily = CairoFont)
-                                        }
-                                    }
                                 }
                             }
                         }
@@ -1003,36 +961,6 @@ fun AIAssistantScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         // زر الالتقاط الصوتي
-                        IconButton(
-                            onClick = {
-                                if (isRecordingAudio) {
-                                    isRecordingAudio = false
-                                    val file = recorderHelper.stopRecording()
-                                    if (file != null && file.exists()) {
-                                        Toast.makeText(context, "تم حفظ التسجيل! جاري بدء المشروع الصوتي...", Toast.LENGTH_SHORT).show()
-                                        onCreateProjectFromScriptWithAudio("تسجيل صوتي من المساعد", file.absolutePath)
-                                    }
-                                } else {
-                                    micLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
-                                }
-                            },
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CutCornerShape(8.dp))
-                                .background(if (isRecordingAudio) theme.destructive.copy(alpha = 0.25f) else theme.cardSurface)
-                                .border(
-                                    1.dp,
-                                    if (isRecordingAudio) theme.destructive else primaryColor.copy(alpha = 0.3f),
-                                    CutCornerShape(8.dp)
-                                )
-                        ) {
-                            Icon(
-                                if (isRecordingAudio) Icons.Default.Stop else Icons.Default.Mic,
-                                contentDescription = "تسجيل صوتي",
-                                tint = if (isRecordingAudio) theme.destructive else primaryColor,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
 
                         Spacer(modifier = Modifier.width(6.dp))
 
