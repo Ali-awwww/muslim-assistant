@@ -353,3 +353,13 @@ object UniversalKeyBrain {
     }
 
 }
+
+// ─── جولة إصلاح v1.4.0 (B7) ─── نُقل حرفياً من ملف محذوف كان يعرّف هذا الرمز وحده ───
+// المصدر: StudioKeysScreen.kt المحذوفة (أسطر 819–825).
+fun normalizePastedKey(raw: String): String {
+    var s = KeyPoolManager.sanitizeApiKey(raw)
+        .replace(Regex("\\s+"), "")
+    s = s.removeSurrounding("\"").removeSurrounding("'")
+    if (s.startsWith("Bearer ", ignoreCase = true)) s = s.substring(7)
+    return KeyPoolManager.sanitizeApiKey(s).removeSurrounding("\"").removeSurrounding("'")
+}
