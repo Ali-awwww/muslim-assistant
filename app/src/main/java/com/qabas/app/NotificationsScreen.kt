@@ -43,11 +43,11 @@ import java.util.Locale
 fun NotificationsScreen(
     onBack: () -> Unit,
     onOpenContentGuard: () -> Unit = {},
-        // v1.3.9 cleanup (D2): إعدادات الإشعارات لها بيت واحد — الإعدادات.
-        // كان تبويب «الإعدادات» هنا يصيّر NotificationSettingsScreen نفسها
-        // التي تصيّرها الإعدادات كشاشة فرعية؛ الآن هذا الرابط يفتح الإعدادات
-        // على تبويب إعدادات الإشعارات (عبر AppNavigation).
-        onOpenNotificationSettings: () -> Unit
+    // v1.3.9 cleanup (D2): إعدادات الإشعارات لها بيت واحد — الإعدادات.
+    // كان تبويب «الإعدادات» هنا يصيّر NotificationSettingsScreen نفسها
+    // التي تصيّرها الإعدادات كشاشة فرعية؛ الآن هذا الرابط يفتح الإعدادات
+    // على تبويب إعدادات الإشعارات (عبر AppNavigation).
+    onOpenNotificationSettings: () -> Unit
 ) {
     val context = LocalContext.current
     val theme = QabasTheme.current
@@ -132,7 +132,7 @@ fun NotificationsScreen(
             contentPadding = PaddingValues(top = 12.dp, bottom = 32.dp)
         ) {
             // v1.3.9 cleanup (D2): زال مبدّل التبويبين — بقيت «الواردة» وحدها
-                        // بعد نقل تبويب الإعدادات إلى الإعدادات؛ فلا مبدّل لتبويب واحد.
+            // بعد نقل تبويب الإعدادات إلى الإعدادات؛ فلا مبدّل لتبويب واحد.
             item {
                 LivePrayerSummaryCard(nowMillis = nowMillis)
             }
@@ -154,7 +154,7 @@ fun NotificationsScreen(
                         description = Translator.tr("ستظهر هنا تنبيهات مواقيت الصلاة والأوراد الإيمانية وتنبيهات مرصد الثغور."),
                         actionButtonText = Translator.tr("ضبط إعدادات التنبيهات"),
                         onActionClick = onOpenNotificationSettings
-                        }
+                    )
                 }
             } else {
                 items(notifications, key = { it.id }) { notif ->
