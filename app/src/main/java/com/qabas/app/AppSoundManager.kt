@@ -203,9 +203,6 @@ object AppSoundManager {
 
         // أصوات التبويبات المخصصة لشريط التنقل السفلي (Tab-Specific Procedural SFX)
         pcmCache["nav_tab_home"] = generateNavTabHome()
-        pcmCache["nav_tab_agent"] = generateNavTabAgent()
-        pcmCache["nav_tab_reels"] = generateNavTabReels()
-        pcmCache["nav_tab_studio"] = generateNavTabStudio()
         pcmCache["nav_tab_hasanat"] = generateNavTabHasanat()
         pcmCache["nav_tab_settings"] = generateNavTabSettings()
     }
@@ -399,9 +396,6 @@ object AppSoundManager {
 
         val key = when (route) {
             AppState.HOME -> "nav_tab_home"
-            AppState.AI_STUDIO_AGENT -> "nav_tab_agent"
-            AppState.REELS -> "nav_tab_reels"
-            AppState.STUDIO_GATEWAY -> "nav_tab_studio"
             AppState.HASANAT_HUB -> "nav_tab_hasanat"
             AppState.SETTINGS -> "nav_tab_settings"
             else -> "nav_tab_home"
@@ -603,37 +597,8 @@ object AppSoundManager {
         )
     }
 
-    private fun generateNavTabAgent(): ByteArray {
-        // نبضة سيبرانية رقمية مستقبلية (Cyber Synth Pulse): سحب تصاعدي سريع مع توافقيات رقمية
-        return generateSweep(
-            durationMs = 45,
-            startFreq = 880.0,
-            endFreq = 1760.0,
-            harmonicRatio = 2.0,
-            harmonicAmp = 0.35
-        )
-    }
 
-    private fun generateNavTabReels(): ByteArray {
-        // نقرة حركية إيقاعية للوسائط (Kinetic Media Pop): هبوط نغمي خاطف مع نقرة محسوسة
-        return generateTone(
-            durationMs = 28,
-            startFreq = 1420.0,
-            endFreq = 480.0,
-            decayRate = 8.5,
-            amplitude = 26000.0,
-            addClick = true
-        )
-    }
 
-    private fun generateNavTabStudio(): ByteArray {
-        // جرس إبداعي متناغم (Creative Spark Chime): نغمتان براقتان 880Hz -> 1320Hz
-        return generateDualBurst(
-            freq1 = 880.0, dur1Ms = 20,
-            freq2 = 1320.0, dur2Ms = 40,
-            decayRate = 4.8
-        )
-    }
 
     private fun generateNavTabHasanat(): ByteArray {
         // صدى روحاني فاخر (Spiritual Echo Tone): رنين هادئ عند 432Hz مع توافقيات سكينة
