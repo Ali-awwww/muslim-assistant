@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
@@ -76,7 +77,7 @@ fun DataLoadingScreen(
         listOf(
             LoadStep("تهيئة الخدمات المحلية والنظام", "المشغّل، الأنماط، وإعدادات الحساب", Icons.Default.Settings),
             LoadStep("مزامنة السحابة والتحقق الأمني", "التحقق من حالة الجلسة عبر Supabase", Icons.Default.CloudDownload),
-            LoadStep("تحميل مسارات الإنتاج والمشاريع", "تجهيز مساحة العمل والأعمال المحفوظة", Icons.Default.Folder)
+            LoadStep("تحميل المحتوى الإسلامي", "تجهيز المصحف والأذكار والمكتبة", Icons.Default.MenuBook)
         )
     }
 
@@ -101,7 +102,6 @@ fun DataLoadingScreen(
         try {
             withContext(Dispatchers.IO) {
                 AppServices.init(appContext)
-                BillingManager.getInstance(appContext)
                 StyleBrain.init(appContext)
                 StyleManager.init(appContext)
             }
@@ -193,7 +193,7 @@ fun DataLoadingScreen(
             )
 
             Text(
-                text = "استوديو صناعة الأثر والمحتوى الإسلامي",
+                text = "المصحف والأذكار ومواقيت الصلاة",
                 color = theme.textSecondary,
                 fontSize = 13.5.sp,
                 fontFamily = NotoSansFont,
