@@ -24,7 +24,7 @@ android {
     // قناة التحديث: CI يحقن versionCode/versionName تلقائياً لكل بناء عبر -PappVersionCode
     // و -PappVersionName، فتتزايد الأكواد والإصدارات مع كل دفع ناجح (أساس دلتا xdelta).
     versionCode = (project.findProperty("appVersionCode") as? String)?.toIntOrNull() ?: 105
-    versionName = (project.findProperty("appVersionName") as? String)?.takeIf { it.isNotBlank() } ?: "1.3.9"
+    versionName = (project.findProperty("appVersionName") as? String)?.takeIf { it.isNotBlank() } ?: "1.4.0"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     ndk {
       // Build the native xdelta engine for the ABIs required by the APK verification workflow.
@@ -236,7 +236,6 @@ dependencies {
   implementation(libs.retrofit)
   implementation(libs.ffmpeg.kit.full)
   implementation(libs.smart.exception.java)
-  implementation(libs.billing.ktx)
   // Play In-App Update — تحديث سلس بلا "مصادر غير معروفة" (يتطلب نشر التطبيق على Google Play)
   implementation(libs.play.app.update)
   // implementation(libs.opencv) // Unused / removed to reduce APK size by >130MB and enable smooth emulator preview
