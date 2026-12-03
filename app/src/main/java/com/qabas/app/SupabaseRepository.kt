@@ -836,92 +836,9 @@ class SupabaseRepository(
         "gemini_key", "groq_key", "openrouter_key", "pixabay_key"
     )
 
-    /** يطبّع اسم الخدمة إلى اسم الخزنة المسموح، أو null إن كانت الخدمة غير معروفة. */
-    private fun normalizeVaultService(service: String): String? {
-        val normalized = when (service.trim().lowercase()) {
-            "gemini" -> "gemini_key"
-            "groq" -> "groq_key"
-            "openrouter" -> "openrouter_key"
-            "pixabay" -> "pixabay_key"
-            else -> service.trim().lowercase()
-        }
-        return normalized.takeIf { it in VAULT_ALLOWED_SERVICES }
-    }
-
-    /**
-     * Registers or updates a user-specific API key for a service (e.g., 'gemini', 'groq').
-     * The key is never written to the database as-is: it goes through the
-     * `qabas-key-vault` Edge Function (action `put`), which encrypts it with
-     * AES-GCM server-side before storing it in `user_api_keys`. Unknown
-     * services are rejected. The key value is never written to the logs.
-     */
-    suspend fun registerApiKey(service: String, key: String): Boolean = withContext(Dispatchers.IO) {
-        return@withContext try {
-            val vaultService = normalizeVaultService(service)
-            if (vaultService == null) {
-                Log.w(TAG, "Refusing to store API key for unknown service: $service")
-                return@withContext false
-            }
-            if (key.isBlank()) return@withContext false
-            getCurrentUserId() ?: return@withContext false
-            val response = client.functions.invoke(
-                function = "qabas-key-vault",
-                body = buildJsonObject {
-                    put("action", "put")
-                    put("keys", buildJsonArray {
-                        add(buildJsonObject {
-                            put("service", vaultService)
-                            put("value", key.trim())
-                        })
-                    })
-                }
-            )
-            val result = response.body<KeySyncService.VaultResponse>()
-            if (!result.ok) {
-                Log.e(TAG, "Key vault put failed: ${result.error ?: "unknown error"}")
-                return@withContext false
-            }
-            true
-        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
-            Log.e(TAG, "Failed to register API key: ${e.message}")
-            false
-        }
-    }
-
-    /**
-     * Deletes one user API key from the cloud vault (action `delete` in
-     * `qabas-key-vault` — موجود في الخادم أصلاً). Without this call deletion
-     * was local-only and the key was re-pulled from the cloud on next sync.
-     * Local-only services (Leonardo/…) return false — they have
-     * no cloud copy to delete. The key value is never logged.
-     */
-    suspend fun deleteApiKey(service: String): Boolean = withContext(Dispatchers.IO) {
-        return@withContext try {
-            val vaultService = normalizeVaultService(service)
-            if (vaultService == null) {
-                Log.w(TAG, "Refusing to delete API key for unknown service: $service")
-                return@withContext false
-            }
-            getCurrentUserId() ?: return@withContext false
-            val response = client.functions.invoke(
-                function = "qabas-key-vault",
-                body = buildJsonObject {
-                    put("action", "delete")
-                    put("services", buildJsonArray { add(JsonPrimitive(vaultService)) })
-                }
-            )
-            val result = response.body<KeySyncService.VaultResponse>()
-            if (!result.ok) {
-                Log.e(TAG, "Key vault delete failed: ${result.error ?: "unknown error"}")
-                return@withContext false
-            }
-            true
-        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
-            Log.e(TAG, "Failed to delete API key: ${e.message}")
-            false
-        }
-    }
-
+    
+    
+    
     /** Fetch user role from auth app_metadata. */
     suspend fun getUserRoleFromMetadata(): String = withContext(Dispatchers.IO) {
         if (!isAvailable) return@withContext "free"
@@ -1036,33 +953,8 @@ class SupabaseRepository(
         }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
     }
 
-    suspend fun getHadithPresets(): Result<List<SupabaseServices.HadithRow>> = withContext(Dispatchers.IO) {
-        if (!isAvailable) return@withContext Result.success(emptyList())
-        runCatching {
-            SupabaseServices.Database.getHadithPresets()
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
-    }
 
-    suspend fun getAudioTracks(): Result<List<SupabaseServices.AudioTrackRow>> = withContext(Dispatchers.IO) {
-        if (!isAvailable) return@withContext Result.success(emptyList())
-        runCatching {
-            SupabaseServices.Database.getAudioTracks()
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
-    }
 
-    suspend fun addAudioTrack(track: SupabaseServices.AudioTrackRow): Result<Boolean> = withContext(Dispatchers.IO) {
-        if (!isAvailable) return@withContext Result.failure(IllegalStateException("Supabase is not configured"))
-        runCatching {
-            SupabaseServices.Database.addAudioTrack(track)
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
-    }
-
-    suspend fun deleteAudioTrack(trackId: String): Result<Boolean> = withContext(Dispatchers.IO) {
-        if (!isAvailable) return@withContext Result.failure(IllegalStateException("Supabase is not configured"))
-        runCatching {
-            SupabaseServices.Database.deleteAudioTrack(trackId)
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
-    }
 
     suspend fun getScholarLectures(scholarId: String): Result<List<SupabaseServices.ScholarLectureRow>> = withContext(Dispatchers.IO) {
         if (!isAvailable) return@withContext Result.success(emptyList())
@@ -1107,14 +999,6 @@ class SupabaseRepository(
         SupabaseServices.AppReviews.submitAppReview(rating, comment, authorName, category)
     }
 
-    suspend fun submitFeedback(
-        type: String,
-        message: String,
-        userName: String = ""
-    ): Result<Unit> = withContext(Dispatchers.IO) {
-        if (!isAvailable) return@withContext Result.failure(IllegalStateException("Supabase is not configured"))
-        SupabaseServices.Feedback.submitFeedback(type, message, userName)
-    }
 
     // ==========================================
     // Storage Operations
@@ -1132,10 +1016,6 @@ class SupabaseRepository(
         }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
     }
 
-    fun getPublicUrl(bucketName: String, path: String): String? {
-        if (!isAvailable) return null
-        return SupabaseServices.Storage.getPublicUrl(bucketName, path)
-    }
 
     suspend fun deleteFiles(
         bucketName: String,
