@@ -82,7 +82,6 @@ fun HasanatHubScreen(
     val isTasbeehDone by viewModel.isTasbeehDone.collectAsState()
     val dailyProgressPercent by viewModel.dailyProgressPercent.collectAsState()
 
-    val recentDesign by viewModel.recentDesign.collectAsState()
 
     val currentAyah by viewModel.currentAyah.collectAsState()
     val isAutoRotating by viewModel.isAutoRotating.collectAsState()
@@ -1119,8 +1118,6 @@ fun HasanatHubScreen(
                                                                 "qibla" -> onNavigate(AppState.PRAYER_TIMES)
                                                                 "hadith" -> onNavigate(AppState.ISLAMIC_LIBRARY)
                                                                 "learn" -> onNavigate(AppState.SCHOLAR_BIOGRAPHIES)
-                                                                "share" -> onNavigate(AppState.HADITH_STUDIO)
-                                                                "reward" -> onNavigate(AppState.REWARDS)
                                                                 else -> viewModel.showToolDialog(item.id)
                                                             }
                                                         }
@@ -1164,8 +1161,6 @@ fun HasanatHubScreen(
                                                 "qibla" -> onNavigate(AppState.PRAYER_TIMES)
                                                 "hadith" -> onNavigate(AppState.ISLAMIC_LIBRARY)
                                                 "learn" -> onNavigate(AppState.SCHOLAR_BIOGRAPHIES)
-                                                "share" -> onNavigate(AppState.HADITH_STUDIO)
-                                                "reward" -> onNavigate(AppState.REWARDS)
                                                 else -> viewModel.showToolDialog(item.id)
                                             }
                                         }
@@ -1176,53 +1171,6 @@ fun HasanatHubScreen(
                     }
                 }
 
-                // Recent Design Section
-                recentDesign?.let { design ->
-                    item {
-                        Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                            Text(
-                                Translator.tr("آخر تصاميمك الإبداعية"),
-                                color = theme.textPrimary,
-                                fontFamily = CairoFont,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp,
-                                modifier = Modifier.padding(bottom = 10.dp)
-                            )
-                            AppleCard(onClick = { onNavigate(AppState.PROJECTS) }) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(12.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(68.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(theme.secondarySurface)
-                                    ) {
-                                        AsyncImage(
-                                            model = design.imagePath,
-                                            contentDescription = design.text,
-                                            modifier = Modifier.fillMaxSize(),
-                                            contentScale = ContentScale.Crop
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(design.text, color = theme.textPrimary, fontFamily = CairoFont, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold)
-                                        Text(design.styleName, color = theme.primary, fontFamily = NotoSansFont, fontSize = 11.sp)
-                                        Text(
-                                            Translator.tr("منذ ") + SimpleDateFormat("d MMMM", Locale.getDefault()).format(Date(design.createdAt)),
-                                            color = theme.textSecondary,
-                                            fontFamily = NotoSansFont,
-                                            fontSize = 10.sp
-                                        )
-                                    }
-                                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = theme.textSecondary)
-                                }
-                            }
-                        }
-                    }
-                }
             }
         }
     }
