@@ -22,7 +22,6 @@ object AppNotificationService {
         val id: String = java.util.UUID.randomUUID().toString(),
         val title: String,
         val message: String,
-        val isTrendAlert: Boolean = false,
         val timestamp: Long = System.currentTimeMillis(),
         val isRead: Boolean = false,
         val category: String = CATEGORY_SYSTEM
@@ -32,7 +31,6 @@ object AppNotificationService {
     const val CATEGORY_PRAYER = "prayer"
     const val CATEGORY_SPIRITUAL = "spiritual"
     const val CATEGORY_HADITH = "hadith"
-    const val CATEGORY_TREND = "trend"
 
     private const val PREFS_NAME = "qabas_notifications"
     private const val KEY_NOTIFICATIONS = "notifications"
@@ -83,7 +81,7 @@ object AppNotificationService {
     suspend fun triggerDailyHadithNow(context: Context, force: Boolean = false): String {
         val calendar = Calendar.getInstance()
         val dayOfYear = calendar.get(Calendar.DAY_OF_YEAR)
-        
+
         // الحديث من المخزن المحلي الموثّق مع احتياطي مضمّن — لا «سحابة»
         // ولا قائمة احتياطية مولّدة: إن لم يوجد مصدر موثّق لا يُرسَل
         // حديث أبداً بدل اختلاق نص منسوب للنبي ﷺ (القائمة المحذوفة
@@ -279,10 +277,9 @@ object AppNotificationService {
                         id = obj.getString("id"),
                         title = obj.getString("title"),
                         message = obj.getString("message"),
-                        isTrendAlert = obj.optBoolean("isTrendAlert", false),
                         timestamp = obj.getLong("timestamp"),
                         isRead = obj.optBoolean("isRead", true),
-                        category = obj.optString("category", if (obj.optBoolean("isTrendAlert", false)) CATEGORY_TREND else CATEGORY_SYSTEM)
+                        category = obj.optString("category", CATEGORY_SYSTEM)
                     )
                 )
             }
@@ -303,7 +300,6 @@ object AppNotificationService {
             obj.put("id", notif.id)
             obj.put("title", notif.title)
             obj.put("message", notif.message)
-            obj.put("isTrendAlert", notif.isTrendAlert)
             obj.put("timestamp", notif.timestamp)
             obj.put("isRead", notif.isRead)
             obj.put("category", notif.category)
@@ -318,14 +314,12 @@ object AppNotificationService {
         context: Context,
         title: String,
         message: String,
-        isTrendAlert: Boolean = false,
         category: String = CATEGORY_SYSTEM
     ) {
         NotificationPreferencesManager.init(context)
         if (!NotificationPreferencesManager.masterEnabled.value) return
-        if (isTrendAlert && !NotificationPreferencesManager.trendAlertsEnabled.value) return
 
-        recordNotification(context, title, message, isTrendAlert, category)
+        recordNotification(context, title, message, category)
 
         if (NotificationManagerCompat.from(context).areNotificationsEnabled()) {
             postSystemNotification(context, title, message)
@@ -337,7 +331,6 @@ object AppNotificationService {
         context: Context,
         title: String,
         message: String,
-        isTrendAlert: Boolean = false,
         category: String = CATEGORY_SYSTEM
     ) {
         val list = getNotifications(context).toMutableList()
@@ -346,7 +339,6 @@ object AppNotificationService {
             AppNotification(
                 title = title,
                 message = message,
-                isTrendAlert = isTrendAlert,
                 category = category,
                 isRead = false
             )
