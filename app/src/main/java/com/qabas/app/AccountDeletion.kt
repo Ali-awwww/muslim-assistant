@@ -100,13 +100,10 @@ object AccountDeletionService {
         val localCleared = runCatching {
             clearLocalAccountData(context)
             SupabaseServices.Auth.logout()
-            // ق156: سجل الحسابات المحلي ونشاط الريلز الخاص بالحساب —
-            // كانا يبقيان بعد الحذف: الأول يُبقي الحساب المحذوف في
-            // مبدّل الحسابات ولوحة المطورين، والثاني يُبقي مشاهداته
-            // ومحفوظاته وإعجاباته على الجهاز لحساب آخر يدخل بعده.
+            // ق156: سجل الحسابات المحلي كان يبقى بعد الحذف فيبقي الحساب
+            // المحذوف في مبدّل الحسابات ولوحة المطورين.
             LocalAccountRegistry.removeAccount(context, userId)
             if (!deletedEmail.isNullOrBlank()) LocalAccountRegistry.removeAccount(context, deletedEmail)
-            ReelPreferencesManager.clearAccountActivity(context)
             true
         }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrDefault(false)
 
