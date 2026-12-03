@@ -226,67 +226,6 @@ object AiTools {
                 }
             }
         },
-        ToolDef(
-            name = "publish_to_reels",
-            description = "نشر فيديو كريلز بعد فحص أهلية النشر (الحد اليومي والفاصل الزمني). " +
-                "الدالة الحالية publishReelWithUpload بلا معامل tags، فالوسوم تُضمَّن في الوصف.",
-            properties = JSONObject()
-                .put("video_path", strProp("مسار ملف الفيديو المحلي أو رابطه https"))
-                .put("title", strProp("عنوان المقطع (3 أحرف فأكثر)"))
-                .put("description", strProp("وصف المقطع"))
-                .put("tags", strProp("وسوم مفصولة بفواصل — تُضمَّن في الوصف")),
-            required = listOf("video_path", "title")
-        ) { args ->
-            val videoPath = args.optString("video_path")
-            val title = args.optString("title").ifBlank { "ريلز دعوي" }
-            val description = args.optString("description")
-            val tags = args.optString("tags")
-            if (videoPath.isBlank()) {
-                "تعذّر النشر: لا مسار فيديو."
-            } else {
-                val email = SupabaseServices.Auth.getCurrentUserEmail()
-                val userId = SupabaseServices.Auth.getCurrentUserId()
-                if (userId.isNullOrBlank()) {
-                    "تعذّر النشر: سجّل الدخول أولاً."
-                } else when (val eligibility = ReelPublishManager.checkPublishEligibility(context, email)) {
-                    is ReelPublishManager.PublishStatus.Allowed -> {
-                        val fullDescription = buildString {
-                            append(description)
-                            if (tags.isNotBlank()) {
-                                if (isNotEmpty()) append("\n")
-                                append("الوسوم: $tags")
-                            }
-                        }.takeIf { it.isNotBlank() }
-                        val videoUri = if (videoPath.startsWith("https://")) null
-                        else Uri.fromFile(File(videoPath))
-                        val directUrl = videoPath.takeIf { it.startsWith("https://") }
-                        when (val result = ReelPublishManager.publishReelWithUpload(
-                            context = context,
-                            userId = userId,
-                            userName = email?.substringBefore("@") ?: "مستخدم خادم المسلم",
-                            email = email,
-                            title = title,
-                            description = fullDescription,
-                            videoUri = videoUri,
-                            directUrl = directUrl,
-                            thumbnailBytes = null,
-                            category = "دعوي"
-                        )) {
-                            is ReelPublishManager.PublishResult.Success ->
-                                "تم نشر الريلز: ${result.videoUrl}"
-                            is ReelPublishManager.PublishResult.Failed ->
-                                "تعذّر النشر (${result.stage}): ${result.devMessage}"
-                        }
-                    }
-                    is ReelPublishManager.PublishStatus.DailyLimitExceeded ->
-                        "تعذّر النشر: تجاوزت الحد اليومي (${eligibility.maxLimit})."
-                    is ReelPublishManager.PublishStatus.CooldownActive ->
-                        "تعذّر النشر: انتظر ${eligibility.remainingMinutes} دقيقة قبل النشر التالي."
-                    is ReelPublishManager.PublishStatus.Error ->
-                        "تعذّر النشر: ${eligibility.message}"
-                }
-            }
-        }
     )
 
     /** يحوّل التعريفات لصيغة tools (استدعاء الدوال) التي تقبلها OpenRouter وGroq. */
