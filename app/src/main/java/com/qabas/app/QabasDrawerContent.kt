@@ -32,39 +32,20 @@ import com.qabas.app.ui.theme.*
 
 @Composable
 fun QabasNavigationDrawerContent(
-    isAdmin: Boolean,
     isGuest: Boolean = false,
     isDrawerOpen: Boolean = false,
     onCloseDrawer: () -> Unit,
     onNavigateTo: (() -> Unit) -> Unit,
-    onStudioGateway: () -> Unit,
-    onReels: () -> Unit = {},
-    onProEditor: () -> Unit,
-    onMoneyPrinterTurbo: () -> Unit = {},
-    onVoiceStudio: () -> Unit = {},
-    onPhotoStudio: () -> Unit,
-    onTeleprompter: () -> Unit,
-    onVideoStyleCloner: () -> Unit,
-    onYouTubeStudio: () -> Unit,
-    onViewProjects: () -> Unit,
     onMishkatHub: () -> Unit,
     onMushafReader: () -> Unit = {},
     onIslamicLibrary: () -> Unit,
     onAzkar: () -> Unit,
     onScholarBiographies: () -> Unit,
     onPrayerTimes: () -> Unit,
-    onAudioLibrary: () -> Unit,
     onAiAssistant: () -> Unit,
-    onContentGuard: () -> Unit,
-    onLeaderboard: () -> Unit,
-    onNavigateToTasteProfile: () -> Unit,
-    onPremiumUpgrade: () -> Unit,
     onViewProfile: () -> Unit,
     onViewSettings: () -> Unit,
-    onViewApiDocs: () -> Unit,
-    onDeveloperDashboard: () -> Unit,
     onNavigateToRules: () -> Unit = {},
-    onAiStudioAgent: () -> Unit = {},
     onViewDownloads: () -> Unit = {}
 ) {
     val theme = QabasTheme.current
@@ -123,7 +104,7 @@ fun QabasNavigationDrawerContent(
                         fontSize = 20.sp
                     )
                     Text(
-                        text = if (isAdmin) "الإدارة والمطور" else "استوديو الإنتاج الدعوي",
+                        text = "المصحف والأذكار ومواقيت الصلاة",
                         color = theme.textSecondary,
                         fontFamily = NotoSansFont,
                         fontSize = 12.sp,
@@ -158,14 +139,12 @@ fun QabasNavigationDrawerContent(
         // ق103: كانت «حساب المبدع نشط» تظهر لكل غير-مطور بمن فيهم
         // الضيف بلا حساب — ادعاء كاذب؛ للضيف شارة صادقة بلون التحذير.
         val pillColor = when {
-            isAdmin -> theme.destructive
             isGuest -> theme.warning
             else -> theme.success
         }
         val pillText = when {
-            isAdmin -> "وضع المطور والإدارة مفعّل"
             isGuest -> "تصفح كضيف"
-            else -> "حساب المبدع نشط"
+            else -> "حسابك نشط"
         }
         Surface(
             modifier = Modifier
@@ -217,14 +196,6 @@ fun QabasNavigationDrawerContent(
 
                 AppleCard {
                     QabasDrawerCategoryItem(
-                        title = "استوديوهات الإنتاج",
-                        subtitle = "الإنتاج والتحرير المرئي",
-                        icon = Icons.Outlined.VideoLibrary,
-                        iconTint = Color(0xFF0A84FF),
-                        onClick = { selectedCategory = 0 }
-                    )
-                    AppleInsetDivider()
-                    QabasDrawerCategoryItem(
                         title = "العالم الإسلامي",
                         subtitle = "المكتبة والعلوم الشرعية",
                         icon = Icons.Outlined.MenuBook,
@@ -242,15 +213,15 @@ fun QabasNavigationDrawerContent(
                     AppleInsetDivider()
                     QabasDrawerCategoryItem(
                         title = "حسابي",
-                        subtitle = "الملف الشخصي والاشتراك والإعدادات",
+                        subtitle = "الملف الشخصي والإعدادات",
                         icon = Icons.Outlined.Person,
                         iconTint = Color(0xFF14B8A6),
                         onClick = { selectedCategory = 3 }
                     )
                     AppleInsetDivider()
                     QabasDrawerCategoryItem(
-                        title = "المطورون والسياسات",
-                        subtitle = "التوثيق والقواعد وإدارة النظام",
+                        title = "السياسات",
+                        subtitle = "القواعد والسياسات",
                         icon = Icons.Outlined.Code,
                         iconTint = Color(0xFFF59E0B),
                         onClick = { selectedCategory = 4 }
@@ -274,7 +245,7 @@ fun QabasNavigationDrawerContent(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "خادم المسلم • استوديو الإنتاج الإسلامي",
+                        text = "خادم المسلم • مساعد المسلم",
                         color = theme.textSecondary,
                         fontSize = 11.sp,
                         fontFamily = NotoSansFont
@@ -299,11 +270,10 @@ fun QabasNavigationDrawerContent(
                     }
                     Text(
                         text = when (selectedCategory) {
-                            0 -> "استوديوهات الإنتاج"
                             1 -> "العالم الإسلامي"
                             2 -> "الذكاء الاصطناعي"
                             3 -> "حسابي"
-                            else -> "المطورون والسياسات"
+                            else -> "السياسات"
                         },
                         color = theme.textPrimary,
                         fontFamily = CairoFont,
@@ -314,118 +284,6 @@ fun QabasNavigationDrawerContent(
 
                 AppleCard {
                     when (selectedCategory) {
-                        0 -> {
-                            QabasDrawerItem(
-                                title = "مركز الإنتاج المتكامل",
-                                subtitle = "البوابة المركزية ومسارات الإنتاج الذكية",
-                                icon = Icons.Default.AutoAwesome,
-                                iconTint = theme.primary,
-                                badgeText = "الرئيسي",
-                                badgeColor = theme.primary,
-                                onClick = { onNavigateTo(onStudioGateway) }
-                            )
-                            AppleInsetDivider()
-                            QabasDrawerItem(
-                                title = "استوديو الوكيل الذكي",
-                                subtitle = "بيئة تطوير قائمة على الأوامر باللغة الطبيعية",
-                                icon = Icons.Default.SmartToy,
-                                iconTint = Color(0xFF0A84FF),
-                                badgeText = "AI",
-                                badgeColor = Color(0xFF0A84FF),
-                                onClick = { onNavigateTo(onAiStudioAgent) }
-                            )
-                            AppleInsetDivider()
-                            QabasDrawerItem(
-                                title = "مركز التنزيلات والنماذج المحلية",
-                                subtitle = "إدارة نماذج GGUF، ريلز، وصوتيات الجهاز",
-                                icon = Icons.Default.CloudDownload,
-                                iconTint = Color(0xFF32ADE6),
-                                badgeText = "محلي",
-                                badgeColor = Color(0xFF32ADE6),
-                                onClick = { onNavigateTo(onViewDownloads) }
-                            )
-                            AppleInsetDivider()
-                            QabasDrawerItem(
-                                title = "المحرر اليدوي الاحترافي",
-                                subtitle = "تايم لاين، مسارات، ومونتاج دقيق",
-                                icon = Icons.Default.MovieFilter,
-                                iconTint = Color(0xFF38BDF8),
-                                badgeText = "PRO",
-                                badgeColor = Color(0xFF38BDF8),
-                                onClick = { onNavigateTo(onProEditor) }
-                            )
-                            AppleInsetDivider()
-                            QabasDrawerItem(
-                                title = "ريلز خادم المسلم",
-                                subtitle = "مجتمع الإلهام ومقاطع الفيديو القصيرة",
-                                icon = Icons.Default.SlowMotionVideo,
-                                iconTint = theme.primary,
-                                // ق103: شارة «جديد» الدائمة أُزيلت — القسم
-                                // ناضج (جولات ق9/ق42/ق57/ق67/ق76/ق81/ق86/ق91)
-                                // فالشارة ادعاء لا ينتهي.
-                                onClick = { onNavigateTo(onReels) }
-                            )
-                            AppleInsetDivider()
-                            QabasDrawerItem(
-                                title = "مصنع الريلز السريع",
-                                subtitle = "أتمتة إنتاج شورتس 9:16 مع التعليق العصبي",
-                                icon = Icons.Default.Bolt,
-                                iconTint = Color(0xFF06B6D4),
-                                badgeText = "TURBO",
-                                badgeColor = Color(0xFF06B6D4),
-                                onClick = { onNavigateTo(onMoneyPrinterTurbo) }
-                            )
-                            AppleInsetDivider()
-                            QabasDrawerItem(
-                                title = "استوديو الأصوات والدبلجة",
-                                subtitle = "أنماط صوتية Edge-Neural ودبلجة الفيديوهات",
-                                icon = Icons.Default.GraphicEq,
-                                iconTint = Color(0xFFAF52DE),
-                                badgeText = "VOICE",
-                                badgeColor = Color(0xFFAF52DE),
-                                onClick = { onNavigateTo(onVoiceStudio) }
-                            )
-                            AppleInsetDivider()
-                            QabasDrawerItem(
-                                title = "استوديو الصور والمصغرات",
-                                subtitle = "تصميم أغلفة ومصغرات جذابة للفيديوهات",
-                                icon = Icons.Default.AddPhotoAlternate,
-                                iconTint = Color(0xFFFF2D55),
-                                onClick = { onNavigateTo(onPhotoStudio) }
-                            )
-                            AppleInsetDivider()
-                            QabasDrawerItem(
-                                title = "ملقن الكاميرا الذكي",
-                                subtitle = "تسجيل الفيديو مع قراءة النصوص والتحكم بالسرعة",
-                                icon = Icons.Default.Videocam,
-                                iconTint = theme.success,
-                                onClick = { onNavigateTo(onTeleprompter) }
-                            )
-                            AppleInsetDivider()
-                            QabasDrawerItem(
-                                title = "مستنسخ الأنماط البصرية",
-                                subtitle = "تحليل وتكرار أساليب المونتاج الناجحة",
-                                icon = Icons.Default.Palette,
-                                iconTint = Color(0xFF5856D6),
-                                onClick = { onNavigateTo(onVideoStyleCloner) }
-                            )
-                            AppleInsetDivider()
-                            QabasDrawerItem(
-                                title = "استوديو يوتيوب والشورتس",
-                                subtitle = "أدوات نشر وتحسين لقنوات الفيديو والريلز",
-                                icon = Icons.Default.Subscriptions,
-                                iconTint = Color(0xFFFF3B30),
-                                onClick = { onNavigateTo(onYouTubeStudio) }
-                            )
-                            AppleInsetDivider()
-                            QabasDrawerItem(
-                                title = "مشاريعي ومسوداتي",
-                                subtitle = "جميع الأعمال السابقة والمسودات المحفوظة",
-                                icon = Icons.Default.FolderOpen,
-                                iconTint = Color(0xFFFF9500),
-                                onClick = { onNavigateTo(onViewProjects) }
-                            )
-                        }
                         1 -> {
                             // ق103: قارئ المصحف — القسم الأول في التطبيق —
                             // كان غائباً تماماً عن فهرس الأقسام (grep: صفر
@@ -477,14 +335,6 @@ fun QabasNavigationDrawerContent(
                                 iconTint = Color(0xFF0A84FF),
                                 onClick = { onNavigateTo(onPrayerTimes) }
                             )
-                            AppleInsetDivider()
-                            QabasDrawerItem(
-                                title = "مكتبة الصوتيات الدعوية",
-                                subtitle = "خطب، محاضرات، ومؤثرات صوتية مباحة",
-                                icon = Icons.Default.Audiotrack,
-                                iconTint = Color(0xFF5856D6),
-                                onClick = { onNavigateTo(onAudioLibrary) }
-                            )
                         }
                         2 -> {
                             QabasDrawerItem(
@@ -496,42 +346,8 @@ fun QabasNavigationDrawerContent(
                                 badgeColor = Color(0xFF0A84FF),
                                 onClick = { onNavigateTo(onAiAssistant) }
                             )
-                            AppleInsetDivider()
-                            QabasDrawerItem(
-                                title = "حارس المحتوى الشرعي",
-                                subtitle = "تدقيق ومراجعة المحتوى لضمان السلامة الشرعية",
-                                icon = Icons.Default.VerifiedUser,
-                                iconTint = theme.success,
-                                onClick = { onNavigateTo(onContentGuard) }
-                            )
-                            AppleInsetDivider()
-                            QabasDrawerItem(
-                                title = "لوحة الشرف وميدان الحسنات",
-                                subtitle = "رصيد النقاط والتنافس المبارك في نشر الخير",
-                                icon = Icons.Default.EmojiEvents,
-                                iconTint = theme.primary,
-                                onClick = { onNavigateTo(onLeaderboard) }
-                            )
-                            AppleInsetDivider()
-                            QabasDrawerItem(
-                                title = "الذوق الفني والأسلوب",
-                                subtitle = "تخصيص الهوية البصرية ونمطك المفضل في المونتاج",
-                                icon = Icons.Default.Tune,
-                                iconTint = Color(0xFF5856D6),
-                                onClick = { onNavigateTo(onNavigateToTasteProfile) }
-                            )
                         }
                         3 -> {
-                            QabasDrawerItem(
-                                title = "ترقية الحساب المميز (VIP)",
-                                subtitle = "تصدير فائق الدقة 4K، خوادم سريعة، وميزات حصرية",
-                                icon = Icons.Default.WorkspacePremium,
-                                iconTint = theme.primary,
-                                badgeText = "VIP",
-                                badgeColor = theme.primary,
-                                onClick = { onNavigateTo(onPremiumUpgrade) }
-                            )
-                            AppleInsetDivider()
                             QabasDrawerItem(
                                 title = "الملف الشخصي",
                                 subtitle = "إدارة الحساب، الإحصائيات، وسجل الإنجازات",
@@ -542,21 +358,21 @@ fun QabasNavigationDrawerContent(
                             AppleInsetDivider()
                             QabasDrawerItem(
                                 title = "الإعدادات العامة",
-                                subtitle = "المظهر، التنبيهات، مفاتيح الـ API، واللغة",
+                                subtitle = "المظهر، التنبيهات، واللغة",
                                 icon = Icons.Default.Settings,
                                 iconTint = Color(0xFF8E8E93),
                                 onClick = { onNavigateTo(onViewSettings) }
                             )
+                            AppleInsetDivider()
+                            QabasDrawerItem(
+                                title = "تحديثات التطبيق",
+                                subtitle = "فحص التحديثات وتثبيتها",
+                                icon = Icons.Default.CloudDownload,
+                                iconTint = Color(0xFF32ADE6),
+                                onClick = { onNavigateTo(onViewDownloads) }
+                            )
                         }
                         4 -> {
-                            QabasDrawerItem(
-                                title = "توثيق الواجهات البرمجية (API)",
-                                subtitle = "دليل الربط البرمجي للمطورين والمنصات الخارجية",
-                                icon = Icons.Default.Code,
-                                iconTint = Color(0xFF0A84FF),
-                                onClick = { onNavigateTo(onViewApiDocs) }
-                            )
-                            AppleInsetDivider()
                             QabasDrawerItem(
                                 title = "القواعد والسياسات الموحدة",
                                 subtitle = "شروط الاستخدام، سياسة الخصوصية، وقواعد المجتمع",
@@ -564,18 +380,6 @@ fun QabasNavigationDrawerContent(
                                 iconTint = Color(0xFFFF9500),
                                 onClick = { onNavigateTo(onNavigateToRules) }
                             )
-                            if (isAdmin) {
-                                AppleInsetDivider()
-                                QabasDrawerItem(
-                                    title = "لوحة تحكم المطورين",
-                                    subtitle = "تشخيص الخوادم، مفاتيح الذكاء، ومراقبة النظام",
-                                    icon = Icons.Default.AdminPanelSettings,
-                                    iconTint = theme.destructive,
-                                    badgeText = "إدارة",
-                                    badgeColor = theme.destructive,
-                                    onClick = { onNavigateTo(onDeveloperDashboard) }
-                                )
-                            }
                         }
                     }
                 }
