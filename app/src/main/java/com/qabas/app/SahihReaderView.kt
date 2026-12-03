@@ -42,7 +42,6 @@ import java.util.Locale
 fun SahihReaderView(
     initialBookType: SahihBookType = SahihBookType.BUKHARI,
     onBack: () -> Unit,
-    onNavigateToVideoCreation: (quoteText: String) -> Unit = {},
     onOpenFullBook: (SahihBookType) -> Unit = {},
     // فتح حديث محدد من رابط بحث عميق (الدفعة 5 — الجزء C): يُختار كتابه
     // وبابه ثم يُمرَّر إليه. معرّف غير معروف يُتجاهل ويُعرض الكتاب كما هو.
@@ -399,19 +398,6 @@ fun SahihReaderView(
                                     }
                                 }
 
-                                Button(
-                                    onClick = {
-                                        onNavigateToVideoCreation("${spotlightHadith.matn} — ${spotlightHadith.reference}")
-                                    },
-                                    colors = ButtonDefaults.buttonColors(containerColor = theme.primary),
-                                    shape = RoundedCornerShape(10.dp),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                    modifier = Modifier.heightIn(min = 48.dp)
-                                ) {
-                                    Icon(Icons.Default.MovieCreation, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("صناعة فيديو", color = Color.White, fontFamily = CairoFont, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                                }
                             }
 
                             Spacer(modifier = Modifier.height(10.dp))
@@ -733,13 +719,6 @@ fun SahihReaderView(
                         }
                         context.startActivity(Intent.createChooser(intent, "مشاركة الحديث الشريف والدليل القرآني"))
                     },
-                    onConvertToVideo = {
-                        val quranPart = hadith.quranEvidence?.let { qe ->
-                            " — قال تعالى: «${qe.verseText}» [${qe.surahName}: ${qe.ayahNumber}]"
-                        } ?: ""
-                        val quote = "${hadith.matn}$quranPart — ${hadith.reference}"
-                        onNavigateToVideoCreation(quote)
-                    },
                     // ق68: إبلاغ القائمة بتبديل الحفظ لتُعاد حسابها فوراً.
                     onBookmarkChanged = { bookmarkVersion++ }
                 )
@@ -764,7 +743,6 @@ fun SahihReaderView(
         QuranicHarmonyDialog(
             activeBook = activeBook,
             onDismiss = { showQuranicHarmonyDialog = false },
-            onNavigateToVideoCreation = onNavigateToVideoCreation
         )
     }
 }
@@ -777,7 +755,6 @@ fun SahihHadithCard(
     onToggleSpeech: () -> Unit,
     onCopy: () -> Unit,
     onShare: () -> Unit,
-    onConvertToVideo: () -> Unit,
     onBookmarkChanged: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -1023,19 +1000,6 @@ fun SahihHadithCard(
                     Icon(Icons.Default.Share, contentDescription = "مشاركة", tint = theme.textPrimary, modifier = Modifier.size(18.dp))
                 }
 
-                Button(
-                    onClick = onConvertToVideo,
-                    colors = ButtonDefaults.buttonColors(containerColor = theme.primary),
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                ) {
-                    Icon(Icons.Default.MovieCreation, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text("صناعة فيديو", color = Color.White, fontFamily = CairoFont, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                }
 
                 OutlinedButton(
                     onClick = { isExpanded = !isExpanded },
@@ -1573,7 +1537,6 @@ fun SahihChallengeDialog(
 fun QuranicHarmonyDialog(
     activeBook: SahihBookType,
     onDismiss: () -> Unit,
-    onNavigateToVideoCreation: (quoteText: String) -> Unit
 ) {
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
@@ -1788,23 +1751,6 @@ fun QuranicHarmonyDialog(
                                         Icon(Icons.Default.Share, contentDescription = "مشاركة", tint = theme.textSecondary, modifier = Modifier.size(17.dp))
                                     }
 
-                                    Button(
-                                        onClick = {
-                                            val quote = "قال تعالى: «${qe.verseText}» [${qe.surahName}: ${qe.ayahNumber}] — وقال ﷺ: «${hadith.matn}»"
-                                            onNavigateToVideoCreation(quote)
-                                            onDismiss()
-                                        },
-                                        colors = ButtonDefaults.buttonColors(containerColor = theme.primary),
-                                        shape = RoundedCornerShape(10.dp),
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 48.dp)
-                                    ) {
-                                        Icon(Icons.Default.MovieCreation, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text("صناعة فيديو", color = Color.White, fontFamily = CairoFont, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                                    }
                                 }
                             }
                         }
