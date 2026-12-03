@@ -501,68 +501,8 @@ object StyleManager {
         Log.d(TAG, "Active master style set to: ${masterStyle.name}")
     }
 
-    /**
-     * حذف نمط ماستر
-     */
-    fun deleteMasterStyle(context: Context, masterStyleId: String) {
-        val currentList = _masterStyles.value.toMutableList()
-        currentList.removeAll { it.id == masterStyleId }
-        _masterStyles.value = currentList
-
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        saveLocalMasterStyles(prefs, currentList)
-
-        if (_activeMasterStyle.value?.id == masterStyleId) {
-            _activeMasterStyle.value = currentList.firstOrNull()
-            prefs.edit().putString(KEY_ACTIVE_MASTER_STYLE, _activeMasterStyle.value?.id).apply()
-        }
-
-        if (SupabaseServices.isSupabaseAvailable) {
-            scope.launch {
-                try {
-                    SupabaseServices.Database.deleteMasterStyle(masterStyleId)
-                } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
-                    Log.e(TAG, "Error deleting master style from Supabase: ${e.message}")
-                }
-            }
-        }
-    }
-
-    /**
-     * مزامنة أنماط الماستر المخزنة في السحابة (Supabase كأساس، وFirestore كبديل) مع الذاكرة المحلية
-     */
-    suspend fun syncWithCloud(context: Context): List<MasterStyle> = withContext(Dispatchers.IO) {
-        val localMasters = _masterStyles.value.toMutableList()
-
-        if (SupabaseServices.isSupabaseAvailable) {
-            try {
-                val supabaseRows = SupabaseServices.Database.getMasterStyles()
-                if (supabaseRows.isNotEmpty()) {
-                    supabaseRows.forEach { row ->
-                        try {
-                            val json = JSONObject(row.payload.toString())
-                            val master = jsonToMasterStyle(json)
-                            val index = localMasters.indexOfFirst { it.id == master.id }
-                            if (index >= 0) {
-                                localMasters[index] = master
-                            } else {
-                                localMasters.add(master)
-                            }
-                        } catch (_: Exception) {}
-                    }
-                    _masterStyles.value = localMasters
-                    val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                    saveLocalMasterStyles(prefs, localMasters)
-                    return@withContext localMasters
-                }
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
-                Log.w(TAG, "Supabase master style sync error: ${e.message}")
-            }
-        }
-
-        return@withContext _masterStyles.value
-    }
-
+    
+    
     /**
      * تسجيل كائن نمط فني مخصص (StyleObject) محلياً وفي السحابة (Supabase كأساس)
      */
