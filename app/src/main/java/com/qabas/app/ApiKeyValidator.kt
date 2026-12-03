@@ -15,6 +15,20 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
+// ─── جولة إصلاح v1.4.0 (B7) ─── نُقل حرفياً من ملف محذوف كان يعرّف هذا الرمز وحده ───
+// المصدر: DevLog.kt المحذوف (أسطر 18–28).
+
+/**
+ * UI log entry for SystemLogsManager (developer dashboard live log).
+ * Separate from the DevLog object to avoid name clash.
+ */
+data class SystemLogEntry(
+    val level: String,
+    val message: String,
+    val time: String,
+    val color: Color
+)
+
 object SystemLogsManager {
     val logs = mutableStateListOf<SystemLogEntry>()
 
@@ -244,6 +258,7 @@ object ApiKeyValidator {
 
                     if (response.isSuccessful) {
                         SystemLogsManager.addLog("SUCCESS", "مفتاح Pixabay API متصل وسليم (Media Library - 200 OK)", ThemeSuccess)
+
                         return@withContext KeyValidationResult(
                             isValid = true,
                             summary = "متصل بالسيرفر ✅ (Pixabay Media جاهز وفعال)",
@@ -501,7 +516,6 @@ object ApiKeyValidator {
                 suggestedFix = "تأكد من تشغيل الواي فاي / بيانات الهاتف ثم اضغط على زر الفحص مجدداً."
             )
         }
-    }
 
-
+        
 }
