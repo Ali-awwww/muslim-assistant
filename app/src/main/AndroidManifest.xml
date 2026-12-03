@@ -62,10 +62,6 @@
             android:enabled="true"
             android:exported="false" />
         <receiver
-            android:name=".SmartPublishReminderReceiver"
-            android:enabled="true"
-            android:exported="false" />
-        <receiver
             android:name=".PrayerAzanReceiver"
             android:enabled="true"
             android:exported="false">
@@ -111,17 +107,6 @@
                 <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
-            </intent-filter>
-        </receiver>
-        <receiver
-            android:name=".PublishScheduleBootReceiver"
-            android:enabled="true"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <!-- ق159: بلا هذين كان تذكير مجدول يرن بوقت جدار خاطئ بعد السفر/ضبط الساعة -->
-                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
-                <action android:name="android.intent.action.TIME_SET" />
             </intent-filter>
         </receiver>
         <activity
