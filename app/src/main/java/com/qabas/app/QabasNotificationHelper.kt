@@ -24,14 +24,11 @@ object QabasNotificationHelper {
     const val CHANNEL_PRAYER = "qabas_prayer_azan"
     const val CHANNEL_HADITH = "qabas_daily_hadith"
     const val CHANNEL_SYSTEM = "qabas_system_alerts"
-    const val CHANNEL_DEV_CHAT = "qabas_dev_chat"
 
     // ─── قنوات مركزية إضافية (تُنشأ بالمعرّفات نفسها الموجودة مسبقاً) ───
     const val CHANNEL_GENERAL = "qabas_general_notifications"
     const val CHANNEL_UPDATES = "qabas_updates"
     const val CHANNEL_MODELS = "qabas_models"
-    const val CHANNEL_TRENDS = "qabas_trend_alerts"
-    const val CHANNEL_PUBLISH_SCHEDULER = "qabas_publish_scheduler"
     const val CHANNEL_AZAN_ALARM = "qabas_azan_alarm_channel"
     const val CHANNEL_AZAN_PLAYBACK = "qabas_azan_playback_channel"
     const val CHANNEL_AZAN_COUNTDOWN = "qabas_azan_countdown_channel"
@@ -232,15 +229,10 @@ object QabasNotificationHelper {
             ).apply {
                 description = "إشعار يومي بأحاديث صحيحة من صحيح البخاري ومسلم"
             }
-            CHANNEL_DEV_CHAT -> NotificationChannel(
-                CHANNEL_DEV_CHAT, "محادثات المطور والدعم المباشر", NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = "تنبيهات فورية عند وصول رد من فريق التطوير والإشراف"
-            }
             CHANNEL_SYSTEM -> NotificationChannel(
-                CHANNEL_SYSTEM, "استوديو خادم المسلم والتحديثات", NotificationManager.IMPORTANCE_DEFAULT
+                CHANNEL_SYSTEM, "خادم المسلم والتحديثات", NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "تنبيهات تقدم المعالجة، تنزيل المقاطع، وتريندات المجتمع"
+                description = "تنبيهات النظام والتحديثات"
             }
             CHANNEL_GENERAL -> NotificationChannel(
                 CHANNEL_GENERAL, "إشعارات خادم المسلم العامة", NotificationManager.IMPORTANCE_HIGH
@@ -257,16 +249,6 @@ object QabasNotificationHelper {
                 CHANNEL_MODELS, "تنزيلات نماذج الذكاء", NotificationManager.IMPORTANCE_LOW
             ).apply {
                 description = "عداد تقدم تنزيل النماذج اللغوية"
-            }
-            CHANNEL_TRENDS -> NotificationChannel(
-                CHANNEL_TRENDS, "تريندات المجتمع", NotificationManager.IMPORTANCE_DEFAULT
-            ).apply {
-                description = "تنبيهات التريندات والنشاطات المجتمعية"
-            }
-            CHANNEL_PUBLISH_SCHEDULER -> NotificationChannel(
-                CHANNEL_PUBLISH_SCHEDULER, "جدولة النشر الذكية (Smart Publish)", NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = "تنبيهات التوقيت المثالي لنشر الفيديوهات لزيادة التفاعل والانتشار"
             }
             CHANNEL_AZAN_ALARM -> NotificationChannel(
                 CHANNEL_AZAN_ALARM, "منبه الأذان (شاشة كاملة)", NotificationManager.IMPORTANCE_HIGH
@@ -352,7 +334,7 @@ object QabasNotificationHelper {
     fun initializeChannels(context: Context) {
         listOf(
             CHANNEL_SPIRITUAL, CHANNEL_PRAYER, CHANNEL_HADITH,
-            CHANNEL_DEV_CHAT, CHANNEL_SYSTEM
+            CHANNEL_SYSTEM
         ).forEach { ensureChannel(context, it) }
     }
 
