@@ -47,7 +47,6 @@ enum class TipCategory(
     val iconEmoji: String,
     val icon: ImageVector,
     val accentColor: Color,
-    val isDeveloperOnly: Boolean
 ) {
     QURAN(
         id = "quran",
@@ -55,7 +54,6 @@ enum class TipCategory(
         iconEmoji = "📖",
         icon = Icons.Default.MenuBook,
         accentColor = Color(0xFF10B981), // زمردي قرآني
-        isDeveloperOnly = false
     ),
     SUNNAH(
         id = "sunnah",
@@ -63,15 +61,6 @@ enum class TipCategory(
         iconEmoji = "🕌",
         icon = Icons.Default.Mosque,
         accentColor = Color(0xFFF59E0B), // ذهبي عنبري
-        isDeveloperOnly = false
-    ),
-    CREATIVE_STUDIO(
-        id = "creative_studio",
-        title = "دليل استوديو خادم المسلم",
-        iconEmoji = "🎬",
-        icon = Icons.Default.MovieFilter,
-        accentColor = Color(0xFFA855F7), // بنفسجي إبداعي
-        isDeveloperOnly = false
     ),
     TAZKIYAH(
         id = "tazkiyah",
@@ -79,7 +68,6 @@ enum class TipCategory(
         iconEmoji = "🌿",
         icon = Icons.Default.Spa,
         accentColor = Color(0xFF14B8A6), // تيركواز طمأنينة
-        isDeveloperOnly = false
     ),
     PRODUCTIVITY(
         id = "productivity",
@@ -87,16 +75,7 @@ enum class TipCategory(
         iconEmoji = "🤖",
         icon = Icons.Default.Bolt,
         accentColor = Color(0xFF60A5FA), // أزرق تقني
-        isDeveloperOnly = false
     ),
-    DEVELOPER(
-        id = "developer",
-        title = "أسرار المطور",
-        iconEmoji = "🛠️",
-        icon = Icons.Default.Code,
-        accentColor = Color(0xFF00E5FF), // أزرق كوانتي سيبراني
-        isDeveloperOnly = true
-    )
 }
 
 /**
@@ -117,64 +96,6 @@ data class QabasTipItem(
 object QabasTipsRepository {
     val allTips: List<QabasTipItem> = listOf(
         // صحيح البخاري يُحمّل من ملف JSON المستورد محلياً.
-
-        // ── 3. دليل استوديو خادم المسلم (Muslim AI Assistant Guide) ──
-        QabasTipItem(
-            id = "sg1",
-            category = TipCategory.CREATIVE_STUDIO,
-            text = "ابدأ من بوابة الاستوديو الموحّد، ثم اختر مسار الفيديو أو الصور أو الصوت بحسب المخرج الذي تريد إنتاجه.",
-            sourceOrBadge = "التعرّف على الاستوديو 🛸",
-            actionableHint = "الفيديوهات تضم أدوات التوليد والمونتاج، والصور تضم أدوات التصميم والوسائط، والصوت يضم أدوات التعليق والدبلجة والملقّن."
-        ),
-        QabasTipItem(
-            id = "sg2",
-            category = TipCategory.CREATIVE_STUDIO,
-            text = "في مسار الفيديو، يتيح Higgsfield AI إنشاء مقاطع انطلاقاً من النصوص أو الصور.",
-            sourceOrBadge = "توليد الفيديو 🎬",
-            actionableHint = "جهّز وصف المشهد أو الصورة المرجعية قبل بدء التوليد، ثم راجع الناتج قبل استخدامه."
-        ),
-        QabasTipItem(
-            id = "sg3",
-            category = TipCategory.CREATIVE_STUDIO,
-            text = "استخدم أدوات دخل المبدعين لإعداد مقاطع قصيرة عبر مسار يجمع السكريبت والصوت ولقطات B-Roll والرندر.",
-            sourceOrBadge = "إنتاج الريلز آلياً ⚡",
-            actionableHint = "راجع النص والصوت واللقطات الناتجة قبل اعتماد الفيديو النهائي."
-        ),
-        QabasTipItem(
-            id = "sg4",
-            category = TipCategory.CREATIVE_STUDIO,
-            text = "انتقل إلى Pro Editor عندما تحتاج إلى تحكم أدق في المقاطع والمسارات والطبقات والنصوص والصوت.",
-            sourceOrBadge = "المحرر الاحترافي ✂️",
-            actionableHint = "رتّب عناصر الفيديو على الخط الزمني، ثم راجع المعاينة واحفظ المشروع أثناء العمل."
-        ),
-        QabasTipItem(
-            id = "sg5",
-            category = TipCategory.CREATIVE_STUDIO,
-            text = "في استوديو الصور، يمكنك الاختيار بين تصميمات دعوية مثل القرآن والأذكار والحديث والقصة، أو البدء بتصميم حر.",
-            sourceOrBadge = "تصميم الصور 📸",
-            actionableHint = "بعد اختيار الصور أو القالب، عدّل النص والعناصر البصرية ثم راجع إعدادات التصدير."
-        ),
-        QabasTipItem(
-            id = "sg6",
-            category = TipCategory.CREATIVE_STUDIO,
-            text = "استوديو الصوت يوفّر أنماطاً صوتية Edge-Neural وتوليد الكلام ودبلجة الفيديوهات.",
-            sourceOrBadge = "VoiceStudio 🎙️",
-            actionableHint = "اختر النمط الصوتي المناسب، وجهّز النص أو الفيديو المطلوب، ثم استمع إلى الناتج وراجعه."
-        ),
-        QabasTipItem(
-            id = "sg7",
-            category = TipCategory.CREATIVE_STUDIO,
-            text = "استخدم ملقّن الكاميرا لقراءة النص أثناء التصوير بدلاً من حفظ السيناريو كاملاً.",
-            sourceOrBadge = "Teleprompter 📹",
-            actionableHint = "حضّر النص مسبقاً وقسّمه إلى جمل واضحة لتسهيل الإلقاء أمام الكاميرا."
-        ),
-        QabasTipItem(
-            id = "sg8",
-            category = TipCategory.CREATIVE_STUDIO,
-            text = "استوديو يوتيوب يتضمن أدوات لمعالجة الفيديو مثل إزالة الصمت وتنقية الصوت وتوليد الفصول الزمنية وإضافة الترجمة.",
-            sourceOrBadge = "تحسين الفيديو 📺",
-            actionableHint = "اختر الأداة المناسبة للفيديو، ثم راجع الملف الناتج أو الفصول التي تم إنشاؤها قبل النشر."
-        ),
 
         // ── 4. قسم التزكية والسكينة (Tazkiyah & Inner Peace) ──
         QabasTipItem(
@@ -390,151 +311,9 @@ object QabasTipsRepository {
             actionableHint = "اختبر الأدوات بعينة واحدة ومعيار واضح للدقة والجودة والخصوصية والتكلفة، وتذكر أن قدراتها وأسعارها تتغير باستمرار."
         ),
 
-        // ── 6. قسم أسرار المطور (Developer Pro Tips 🛠️) ──
-        QabasTipItem(
-            id = "d1",
-            category = TipCategory.DEVELOPER,
-            text = "تبدأ واجهة خادم المسلم من الدالة QabasApp. تهيّئ هذه الدالة مديري الحركة والمظهر والصوت، ثم تراقب حالة التطبيق وتعرض الوجهة الحالية عبر AppNavigation.",
-            sourceOrBadge = "دورة حياة التطبيق · QabasApp.kt",
-            actionableHint = "عند تتبع مشكلة تظهر بعد تشغيل التطبيق، ابدأ من QabasApp ثم اتبع التهيئة والمراقبين المرتبطين بالحالة. لا تفترض أن كل شاشة تُنشأ من نقطة دخول مستقلة."
-        ),
-        QabasTipItem(
-            id = "d2",
-            category = TipCategory.DEVELOPER,
-            text = "يعرّف AppState الوجهات والحالات التي يمكن أن ينتقل بينها التطبيق، ومنها HOME وPROJECTS وLOGIN وDEVELOPER_DASHBOARD.",
-            sourceOrBadge = "إدارة حالة التطبيق · MainActivity.kt — AppState",
-            actionableHint = "قبل إضافة وجهة جديدة، افحص enum AppState وكل المواضع التي تتعامل معها، ثم أضف الانتقال والعرض والرجوع بما يتوافق مع البنية الحالية."
-        ),
-        QabasTipItem(
-            id = "d3",
-            category = TipCategory.DEVELOPER,
-            text = "تتولى AppNavigation اختيار واجهة العرض المناسبة للحالة الحالية، وتستقبل الحالة وViewModel والسياق وشريط التنقل السفلي.",
-            sourceOrBadge = "توجيه الشاشات · AppNavigation.kt",
-            actionableHint = "عند إضافة شاشة، تحقق من موضع ربطها في AppNavigation ومن طريقة تمرير البيانات إليها، بدل إنشاء مسار تنقل موازٍ."
-        ),
-        QabasTipItem(
-            id = "d4",
-            category = TipCategory.DEVELOPER,
-            text = "تُقرأ حالة التطبيق من ViewModel عبر StateFlow وcollectAsState، وتُحدّث باستخدام updateState؛ وهذا يربط تغييرات الحالة بإعادة تركيب الواجهة.",
-            sourceOrBadge = "إدارة الحالة التفاعلية · MainActivity.kt — ProjectViewModel",
-            actionableHint = "عند تعديل حالة مشتركة، استخدم مسار التحديث المعتمد في ViewModel وتجنب إنشاء نسخة محلية متعارضة من الحالة نفسها."
-        ),
-        QabasTipItem(
-            id = "d5",
-            category = TipCategory.DEVELOPER,
-            text = "يستخدم خادم المسلم Room، ويعرّف AppDatabase قاعدة البيانات المحلية. إصدار قاعدة البيانات الظاهر في الكود هو 9.",
-            sourceOrBadge = "بنية قاعدة البيانات · Database.kt — AppDatabase",
-            actionableHint = "عند تغيير Entity أو جدول، راجع تعريف @Database وإستراتيجية ترحيل الإصدارات قبل رفع رقم version؛ تغيير المخطط دون Migration مناسبة قد يسبب فشل فتح قاعدة البيانات."
-        ),
-        QabasTipItem(
-            id = "d6",
-            category = TipCategory.DEVELOPER,
-            text = "تفصل طبقة DAO عمليات الوصول إلى الجداول، بينما تجمع كائنات Repository عمليات البيانات لتستخدمها بقية أجزاء التطبيق.",
-            sourceOrBadge = "طبقة DAO والمستودعات · Database.kt — DAO وRepository",
-            actionableHint = "عند إضافة عملية بيانات، ضع استعلام SQL أو DAO في طبقة البيانات، ثم وفّر واجهة مناسبة عبر Repository بدل تكرار الاستعلام داخل Composable."
-        ),
-        QabasTipItem(
-            id = "d7",
-            category = TipCategory.DEVELOPER,
-            text = "ينشئ SupabaseConfig عميلاً مشتركاً ويهيئ إضافات Auth وPostgrest وStorage وFunctions وRealtime وفق إعدادات المشروع.",
-            sourceOrBadge = "تهيئة Supabase · SupabaseConfig.kt",
-            actionableHint = "قبل استدعاء خدمة سحابية، افحص isSupabaseAvailable ومسار إعداد URL والمفتاح، وتعامل مع حالة عدم الإعداد دون افتراض نجاح الاتصال."
-        ),
-        QabasTipItem(
-            id = "d8",
-            category = TipCategory.DEVELOPER,
-            text = "تهيئة Supabase تتضمن PKCE ومدير جلسة مشفر مخصصاً عند توفر الإعدادات، مع مسار بديل عند غياب إعداد صالح.",
-            sourceOrBadge = "جلسات المصادقة · SupabaseConfig.kt — Auth",
-            actionableHint = "عند تعديل تسجيل الدخول أو استعادة كلمة المرور، راجع تدفق PKCE وتخزين الجلسة وتجديدها، ولا تسجل رموز الجلسات أو بيانات الاعتماد في السجلات."
-        ),
-        QabasTipItem(
-            id = "d9",
-            category = TipCategory.DEVELOPER,
-            text = "يوفر ApiKeyValidator دالة validateKey المعلّقة، وينفذ عمل التحقق ضمن Dispatchers.IO حتى لا يحجب خيط الواجهة.",
-            sourceOrBadge = "التحقق من مفاتيح API · ApiKeyValidator.kt",
-            actionableHint = "استدعِ التحقق من Coroutine مناسبة، واعرض نتيجة واضحة للفشل والنجاح. لا تعتبر وجود نص المفتاح دليلاً على أنه صالح قبل التحقق الفعلي."
-        ),
-        QabasTipItem(
-            id = "d10",
-            category = TipCategory.DEVELOPER,
-            text = "يجمع المركز حالة إعداد خدمات مثل Gemini وGroq وSupabase، ويميز بين وجود الإعداد وبين كون الخدمة متاحة أو حية.",
-            sourceOrBadge = "مركز حالة الخدمات · SpatialServiceDiagnosticsHub.kt",
-            actionableHint = "عند تشخيص خدمة، فرّق بين configured وlive؛ إعداد المفتاح لا يثبت وحده أن الطلب إلى مزود الخدمة نجح."
-        ),
-        QabasTipItem(
-            id = "d11",
-            category = TipCategory.DEVELOPER,
-            text = "تستخدم عمليات الشبكة والمعالجة الثقيلة Dispatchers.IO في مواضع من المشروع لتقليل حجب واجهة المستخدم.",
-            sourceOrBadge = "العمل خارج خيط الواجهة · ApiKeyValidator.kt وVideoEngineManager.kt",
-            actionableHint = "ضع عمليات الملفات والشبكة والمعالجة الطويلة في Coroutine مناسبة، وأعد النتائج إلى الحالة التي تراقبها الواجهة. لا تنفذ عملاً ثقيلاً داخل Composable مباشرة."
-        ),
-        QabasTipItem(
-            id = "d12",
-            category = TipCategory.DEVELOPER,
-            text = "يحوّل PipelineDoctor أحداث ProductionPipelineTracker إلى مشكلات مصنفة مع سبب محتمل وحل مقترح، وبعض القواعد مرتبطة بإجراء actionId.",
-            sourceOrBadge = "تشخيص أعطال الإنتاج · PipelineDoctor.kt",
-            actionableHint = "عند ظهور فشل في الإنتاج، راجع المرحلة والنتيجة ورسالة الحدث أولاً، ثم طابقها مع قواعد التشخيص. السبب المعروض احتمال تشخيصي وليس إثباتاً نهائياً."
-        ),
-        QabasTipItem(
-            id = "d13",
-            category = TipCategory.DEVELOPER,
-            text = "يسجل ProductionPipelineTracker مراحل ونتائج مسار إنتاج الفيديو، بما يساعد على معرفة موضع النجاح أو الفشل أو استخدام بديل.",
-            sourceOrBadge = "تتبع مراحل الإنتاج · ProductionPipelineTracker.kt",
-            actionableHint = "أضف أحداثاً دقيقة عند حدود المراحل المهمة، واحتفظ بمعرّف التشغيل runId حتى يمكن ربط الأحداث التي تخص عملية إنتاج واحدة."
-        ),
-        QabasTipItem(
-            id = "d14",
-            category = TipCategory.DEVELOPER,
-            text = "ينسق VideoEngineManager تجهيز المشاهد ومعالجتها والتحقق من الملفات ثم دمج المخرجات ومتابعة مراحل الإنتاج.",
-            sourceOrBadge = "تنظيم محرك الفيديو · VideoEngineManager.kt",
-            actionableHint = "عند تتبع مشكلة في فيديو نهائي، افحص المسار مرحلةً مرحلة، ولا تكتفِ بفحص أمر FFmpeg الأخير؛ قد يكون الخلل في تجهيز الوسائط أو معالجة مشهد سابق."
-        ),
-        QabasTipItem(
-            id = "d15",
-            category = TipCategory.DEVELOPER,
-            text = "لا يعتمد التحقق على وجود الملف وحجمه فقط؛ يستخدم MediaMetadataRetriever لفحص المدة ووجود مسارات الوسائط، مع معالجة استثنائية عند تعذر القراءة.",
-            sourceOrBadge = "التحقق من ملفات الفيديو · VideoProcessor.kt — isValidVideoFile",
-            actionableHint = "عند إضافة خطوة إنتاج، تحقق من الملف الناتج بعد المعالجة باستخدام isValidVideoFile، واختر الحد الأدنى للحجم وفق نوع المخرج."
-        ),
-        QabasTipItem(
-            id = "d16",
-            category = TipCategory.DEVELOPER,
-            text = "تحدد smartTimeoutMs مهلة مختلفة بحسب نوع العملية، مثل الدمج والانتقالات والقص وتركيب النص والصوت، ثم تنفذ الأوامر مع تسجيل النتيجة.",
-            sourceOrBadge = "مهلات أوامر FFmpeg · VideoProcessor.kt — smartTimeoutMs",
-            actionableHint = "إذا أضفت عملية FFmpeg جديدة، مرر وصفاً واضحاً لها أو راجع منطق المهلات حتى لا تُنهى العمليات الطويلة مبكراً أو تظل معلقة بلا حد مناسب."
-        ),
-        QabasTipItem(
-            id = "d17",
-            category = TipCategory.DEVELOPER,
-            text = "يوفر VideoProcessor.cancelAll إلغاء جلسات FFmpeg الجارية، وتتعامل دالة التنفيذ مع انتهاء المهلة ورمز الخروج وسجل الخطأ.",
-            sourceOrBadge = "إلغاء معالجة FFmpeg · VideoProcessor.kt — cancelAll",
-            actionableHint = "اربط زر الإلغاء بدورة حياة العملية الفعلية، ثم تحقق من حالة الملف الناتج؛ إلغاء الأمر لا يعني أن المخرج الجزئي صالح للاستخدام."
-        ),
-        QabasTipItem(
-            id = "d18",
-            category = TipCategory.DEVELOPER,
-            text = "يدير WorkspaceAutoSaveManager حفظ مساحات العمل في Room، ويستخدم تأخيراً قصيراً لتجميع التعديلات قبل الحفظ، مع حفظ دوري في مسارات أخرى.",
-            sourceOrBadge = "الحفظ التلقائي لمساحة العمل · WorkspaceAutoSaveManager.kt",
-            actionableHint = "عند تغيير نموذج مساحة العمل، راجع serializeAiState وبيانات الحالة المحفوظة حتى لا تُهمل حقول جديدة عند الاستعادة."
-        ),
-        QabasTipItem(
-            id = "d19",
-            category = TipCategory.DEVELOPER,
-            text = "يفحص المدير وجود مسودات قابلة للاستعادة ويحدّث حالة العرض بمعلومات مثل العنوان ومقتطف المحتوى ووقت آخر حفظ.",
-            sourceOrBadge = "استعادة المسودات · WorkspaceAutoSaveManager.kt — checkExistingDrafts",
-            actionableHint = "اختبر سيناريو إغلاق التطبيق ثم إعادة فتحه، وتأكد من أن المسودة المستعادة تخص مساحة العمل الصحيحة وأن البيانات المعروضة تطابق آخر حفظ."
-        ),
-        QabasTipItem(
-            id = "d20",
-            category = TipCategory.DEVELOPER,
-            text = "يحتوي StyleBrain على منطق إدارة الأنماط، بينما تعرض StyleBrainSection الأنماط والحالة ومقترحات التحسين، وتتحقق من توفر مفتاح API قبل بعض العمليات.",
-            sourceOrBadge = "تحليل الأنماط البصرية · StyleBrain.kt وStyleBrainSection.kt",
-            actionableHint = "قبل تعديل التعلم أو امتصاص نمط جديد، تتبع الدالة المستدعاة من الواجهة إلى منطق StyleBrain والتخزين المحلي أو المزامنة؛ لا تنسب للمحرك قدرة غير موجودة في مسار التنفيذ."
-        )
     )
 
     fun getTipsForUser(
-        isDeveloper: Boolean,
         selectedCategory: TipCategory?,
         quranTips: List<QabasTipItem>,
         bukhariHadiths: List<BukhariHadith> = emptyList()
@@ -543,16 +322,11 @@ object QabasTipsRepository {
             QabasTipItem(id = hadith.id, category = TipCategory.SUNNAH, text = hadith.arabicText, sourceOrBadge = hadith.referenceLabel, bukhariHadith = hadith)
         }
         val combinedTips = allTips + quranTips + hadithTips
-        val allowedTips = if (isDeveloper) {
-            combinedTips
-        } else {
-            combinedTips.filter { !it.category.isDeveloperOnly }
-        }
 
         return if (selectedCategory == null) {
-            allowedTips
+            combinedTips
         } else {
-            allowedTips.filter { it.category == selectedCategory }
+            combinedTips.filter { it.category == selectedCategory }
         }
     }
 }
@@ -563,8 +337,6 @@ object QabasTipsRepository {
 @Composable
 fun QabasSmartTipsBar(
     modifier: Modifier = Modifier,
-    isDeveloper: Boolean = false,
-    onNavigateToDeveloperDashboard: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
@@ -587,16 +359,13 @@ fun QabasSmartTipsBar(
         bukhariHadiths = withContext(Dispatchers.IO) { QabasBukhariRepository.load(context) }
     }
 
-    val availableCategories = remember(isDeveloper) {
-        if (isDeveloper) TipCategory.values().toList()
-        else TipCategory.values().filter { !it.isDeveloperOnly }
-    }
+    val availableCategories = remember { TipCategory.values().toList() }
 
     var selectedCategoryFilter by remember { mutableStateOf<TipCategory?>(null) }
     var isCategoryMenuExpanded by remember { mutableStateOf(false) }
 
-    val filteredTips = remember(isDeveloper, selectedCategoryFilter, quranTips, bukhariHadiths) {
-        QabasTipsRepository.getTipsForUser(isDeveloper, selectedCategoryFilter, quranTips, bukhariHadiths)
+    val filteredTips = remember(selectedCategoryFilter, quranTips, bukhariHadiths) {
+        QabasTipsRepository.getTipsForUser(selectedCategoryFilter, quranTips, bukhariHadiths)
     }
 
     var isAutoRotating by remember { mutableStateOf(true) }
@@ -717,7 +486,7 @@ fun QabasSmartTipsBar(
                                     modifier = Modifier.weight(1f)
                                 )
                                 Text(
-                                    text = QabasTipsRepository.getTipsForUser(isDeveloper, null, quranTips, bukhariHadiths).size.toString(),
+                                    text = QabasTipsRepository.getTipsForUser(null, quranTips, bukhariHadiths).size.toString(),
                                     color = theme.textSecondary,
                                     fontSize = 10.sp
                                 )
@@ -734,7 +503,7 @@ fun QabasSmartTipsBar(
 
                     availableCategories.forEach { cat ->
                         val isSelected = selectedCategoryFilter == cat
-                        val catTipsCount = QabasTipsRepository.getTipsForUser(isDeveloper, cat, quranTips, bukhariHadiths).size
+                        val catTipsCount = QabasTipsRepository.getTipsForUser(cat, quranTips, bukhariHadiths).size
 
                         DropdownMenuItem(
                             text = {
@@ -1063,21 +832,6 @@ fun QabasSmartTipsBar(
                             }
                         }
 
-                        if (tip.category.isDeveloperOnly) {
-                            Surface(
-                                color = theme.primary.copy(alpha = 0.12f),
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Text(
-                                    text = "للمطور",
-                                    color = theme.primary,
-                                    fontFamily = CairoFont,
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
 
                         IconButton(
                             onClick = { selectedTipForDialog = null },
@@ -1235,30 +989,6 @@ fun QabasSmartTipsBar(
                             )
                         }
 
-                        if (tip.category == TipCategory.DEVELOPER && onNavigateToDeveloperDashboard != null) {
-                            OutlinedButton(
-                                onClick = {
-                                    AppSoundManager.playClick()
-                                    selectedTipForDialog = null
-                                    onNavigateToDeveloperDashboard()
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                border = BorderStroke(1.dp, theme.primary),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = theme.primary)
-                            ) {
-                                Icon(Icons.Default.Dashboard, contentDescription = null, modifier = Modifier.size(17.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "لوحة المطور",
-                                    fontFamily = CairoFont,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp
-                                )
-                            }
-                        }
                     }
                 }
             }
