@@ -128,8 +128,6 @@ class HasanatHubViewModel(application: Application) : AndroidViewModel(applicati
         MuslimToolItem("habits", "متابع العادات", "عادات يومية تتبعها", Icons.Default.DoneAll, Color(0xFF14B8A6)),
         MuslimToolItem("tasbeeh", "المسبحة الذكية", "عدّاد تسبيح بأنواع الذكر", Icons.Default.Fingerprint, Color(0xFF0EA5E9)),
         MuslimToolItem("stats", "إحصائيات العبادة", "إحصائيات عبادتك", Icons.Default.Analytics, Color(0xFFF97316)),
-        MuslimToolItem("share", "بطاقات النشر", "صمّم بطاقة حديث للنشر", Icons.Default.ColorLens, Color(0xFFF59E0B)),
-        MuslimToolItem("reward", "أجري بالنشر", "نقاطك ومكافآت النشر", Icons.Default.Stars, Color(0xFF14B8A6))
     )
 
     data class MuslimToolItem(val id: String, val title: String, val desc: String, val icon: ImageVector, val color: Color)
@@ -237,18 +235,6 @@ class HasanatHubViewModel(application: Application) : AndroidViewModel(applicati
             route = AppState.SCHOLAR_BIOGRAPHIES
         ),
         HasanatSectionItem(
-            id = "qasas",
-            titleKey = "قصص الأنبياء والعِبر",
-            subtitleKey = "سرد قرآني مهيب وتأملات",
-            descKey = "قصص الرسل كما وردت في الذكر الحكيم مع استخلاص القواعد الحياتية والإيمانية.",
-            badgeKey = "قصص القرآن المحكمة",
-            categoryKey = "السير والتاريخ",
-            icon = Icons.Default.HistoryEdu,
-            accentColor = Color(0xFF14B8A6),
-            secondaryAccent = Color(0xFF2DD4BF),
-            route = AppState.QASAS
-        ),
-        HasanatSectionItem(
             id = "library",
             titleKey = "المكتبة الإسلامية الجامعة",
             subtitleKey = "أمهات كتب السلف والتراث",
@@ -260,18 +246,6 @@ class HasanatHubViewModel(application: Application) : AndroidViewModel(applicati
             secondaryAccent = Color(0xFFFB923C),
             route = AppState.ISLAMIC_LIBRARY
         ),
-        HasanatSectionItem(
-            id = "audio",
-            titleKey = "الصوتيات والمحاضرات",
-            subtitleKey = "تسجيلات وتلاوات نقية مؤثرة",
-            descKey = "مكتبة صوتية إسلامية تضم تلاوات نادرة ومحاضرات علمية منتقاة بعناية.",
-            badgeKey = "تسجيلات عالية النقاء",
-            categoryKey = "المكتبة والعلوم والصوتيات",
-            icon = Icons.Default.GraphicEq,
-            accentColor = Color(0xFFEC4899),
-            secondaryAccent = Color(0xFFF472B6),
-            route = AppState.AUDIO_LIBRARY
-        )
     )
 
     private val _hadithStats = MutableStateFlow("أحاديث صحيحة")
@@ -280,8 +254,6 @@ class HasanatHubViewModel(application: Application) : AndroidViewModel(applicati
     private val _azkarStats = MutableStateFlow("أذكار مأثورة")
     val azkarStats = _azkarStats.asStateFlow()
 
-    private val _recentDesign = MutableStateFlow<HadithCardEntity?>(null)
-    val recentDesign = _recentDesign.asStateFlow()
 
 
     private fun updateDynamicStats() {
@@ -295,8 +267,6 @@ class HasanatHubViewModel(application: Application) : AndroidViewModel(applicati
             // لا نعرض عدداً ثابتاً؛ محتوى الأذكار موزع على أقسام متعددة ويُحمّل مستقلاً.
             _azkarStats.value = "أذكار مأثورة"
 
-            // Recent design
-            _recentDesign.value = db.hadithCardDao().getAllHadithCardsOnce().firstOrNull()
 
             // Latest changelogs
             val logs = db.changelogDao().getAllChangelogs()
