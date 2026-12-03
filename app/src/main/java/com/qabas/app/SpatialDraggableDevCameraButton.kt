@@ -70,15 +70,13 @@ import kotlin.math.roundToInt
  * 1. التقاط لقطات الشاشة بنقاء وحفظها أو مشاركتها فورياً.
  * 2. تمييز وتحديد أماكن الخلل على اللقطة (Quick Canvas Focus Marker).
  * 3. فحص مقاييس الشاشة وأبعاد الـ DP الحية للمطور (Live DP & Screen Metrics Inspector).
- * 4. إرسال البلاغات التقنية ومتابعة سجل الطلبات ومحادثة الدعم.
+ * 4. إرسال البلاغات التقنية.
  * 5. حل مشكلة أبعاد الـ DP عبر BoxWithConstraints وقياسات متجاوبة متوافقة مع معايير Material 3.
  */
 @Composable
 fun SpatialDraggableDevCameraButton(
     modifier: Modifier = Modifier,
     onScreenshotCaptured: (Bitmap, File?) -> Unit,
-    onOpenDevChat: () -> Unit,
-    onOpenMyReports: () -> Unit,
     onOpenDiagnosticReport: (PrecisionDiagnosticEngine.DiagnosticTelemetry, Bitmap?, File?) -> Unit = { _, _, _ -> }
 ) {
     val theme = QabasTheme.current
@@ -565,14 +563,6 @@ fun SpatialDraggableDevCameraButton(
                         onOpenDiagnosticReport(telemetry, bmp, file)
                     }
                 },
-                onOpenDevChat = {
-                    showMainHubDialog = false
-                    onOpenDevChat()
-                },
-                onOpenMyReports = {
-                    showMainHubDialog = false
-                    onOpenMyReports()
-                },
                 onToggleCompact = { compact ->
                     SpatialCameraPreferencesManager.setCompactMode(compact)
                 },
@@ -645,8 +635,6 @@ private fun SpatialDevCamHubDialog(
     onOpenInspector: () -> Unit,
     onOpenPrecisionDiagnostics: () -> Unit,
     onDirectDiagnosticReport: () -> Unit,
-    onOpenDevChat: () -> Unit,
-    onOpenMyReports: () -> Unit,
     onToggleCompact: (Boolean) -> Unit,
     onToggleDocked: (Boolean) -> Unit,
     onToggleInstantSnap: (Boolean) -> Unit,
@@ -795,38 +783,6 @@ private fun SpatialDevCamHubDialog(
                         badge = "DEV METRICS",
                         onClick = onOpenInspector
                     )
-
-                    // 5. User & Dev Feedback Channels
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = onOpenMyReports,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, theme.primary.copy(alpha = 0.5f))
-                        ) {
-                            Icon(Icons.Default.ListAlt, contentDescription = null, tint = theme.primary, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("طلباتي السابقة 📋", color = theme.primary, fontFamily = CairoFont, fontSize = 12.sp)
-                        }
-
-                        OutlinedButton(
-                            onClick = onOpenDevChat,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, theme.warning.copy(alpha = 0.5f))
-                        ) {
-                            Icon(Icons.Default.Chat, contentDescription = null, tint = theme.warning, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("التواصل مع المطور 💬", color = theme.warning, fontFamily = CairoFont, fontSize = 12.sp)
-                        }
-                    }
 
                     HorizontalDivider(color = theme.textPrimary.copy(alpha = 0.12f), thickness = 0.8.dp)
 
