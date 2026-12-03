@@ -809,6 +809,7 @@ object Translator {
         "تعذر بدء الميكروفون" to "Could not start the microphone",
         "يلزم السماح بالميكروفون للتسجيل الصوتي" to "Microphone permission is required for voice recording",
         "ستظهر هنا تنبيهات مواقيت الصلاة والأوراد الإيمانية وتنبيهات مرصد الثغور." to "Prayer-time alerts, faith litanies, and Thughur observatory alerts will appear here.",
+        "ستظهر هنا تنبيهات مواقيت الصلاة والأوراد الإيمانية." to "Prayer-time alerts and faith litanies will appear here.",
         "ضبط إعدادات التنبيهات" to "Configure notification settings",
         "لا توجد إشعارات حالياً" to "No notifications right now",
         "مركز الإشعارات" to "Notification center",
