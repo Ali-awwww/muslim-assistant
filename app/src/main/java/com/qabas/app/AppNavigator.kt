@@ -16,22 +16,12 @@ object AppNavigator {
     private val _targetAppState = MutableSharedFlow<AppState>(extraBufferCapacity = 8)
     val targetAppState: SharedFlow<AppState> = _targetAppState.asSharedFlow()
 
-    private val _pendingInputText = MutableSharedFlow<String>(extraBufferCapacity = 4)
-    val pendingInputText: SharedFlow<String> = _pendingInputText.asSharedFlow()
 
     fun navigateTo(appState: AppState) {
         _targetAppState.tryEmit(appState)
     }
 
-    /**
-     * يرسل نصاً أولياً إلى شاشة الإدخال — المستهلك الوحيد QabasApp.kt
-     * (يضع النص في inputText وينتقل إلى AppState.INPUT). كان التدفق
-     * pendingInputText بلا أي باعث، فلا يصل النص أبداً (الجولة 52).
-     */
-    fun navigateToInputWithText(text: String) {
-        _pendingInputText.tryEmit(text)
-    }
-
+    
     /**
      * وجهة تنقّل مطلوبة من إشعار (navigate_to / target_screen) — StateFlow
      * يبقى محفوظاً حتى استهلاكه، فيعمل مع الإقلاع البارد (قبل تركيب الواجهة)
