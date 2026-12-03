@@ -255,3 +255,57 @@ object LocalAccountRegistry {
         prefs.edit().putString(KEY_ACCOUNTS_JSON, array.toString()).apply()
     }
 }
+
+// ─── جولة إصلاح v1.4.0 (B7) ─── نُقل حرفياً من ملف محذوف كان يعرّف هذا الرمز وحده ───
+// المصدر: DeveloperDashboardScreen.kt المحذوفة (أسطر 73–123).
+data class DevUser(
+    val id: String,
+    val name: String,
+    val email: String,
+    val type: String, // "مطور", "خاص", "Freemium"
+    val projectCount: Int,
+    val regDate: String,
+    val isSuspended: Boolean = false,
+    val customId: String? = null,
+    val accountNumber: String? = null
+)
+
+/** أدوات تنسيق البيانات الحقيقية لشاشة المطور. */
+object DevDashboardFormatters {
+    private val dateFormat = java.text.SimpleDateFormat("yyyy/MM/dd", java.util.Locale.getDefault())
+
+    /**
+     * ينسّق تاريخ التسجيل من حقل `createdAt` الموجود في Firestore (epoch millis)
+     * أو Supabase (نص ISO). يعود بنص "غير معروف" عند غياب القيمة.
+     */
+    fun formatRegDate(createdAt: Any?): String {
+        val mills = when (createdAt) {
+            is Number -> createdAt.toLong()
+            is String -> parseCreatedAtString(createdAt)
+            else -> 0L
+        }
+        if (mills <= 0L) return "غير معروف"
+        return runCatching { dateFormat.format(java.util.Date(mills)) }.getOrDefault("غير معروف")
+    }
+
+    /** يجرّب نصوص ISO للتواريخ مع خيار المللي، ثم الرقم الخام (epoch millis). */
+    private fun parseCreatedAtString(raw: String): Long {
+        val isoFormats = listOf(
+            java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS", java.util.Locale.US),
+            java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US),
+            java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
+        )
+        for (fmt in isoFormats) {
+            val parsed = runCatching { fmt.parse(raw)?.time }.getOrNull()
+            if (parsed != null && parsed > 0L) return parsed
+        }
+        return runCatching { raw.toLong() }.getOrDefault(0L)
+    }
+
+    /** تنسيق زمن الاستجابة الحقيقي بالثواني أو المللي ثانية. */
+    fun formatLatency(ms: Long): String = when {
+        ms >= 1000 -> String.format(java.util.Locale.getDefault(), "%.1fs", ms / 1000.0)
+        ms > 0 -> "${ms}ms"
+        else -> "--"
+    }
+}
