@@ -101,11 +101,8 @@ fun AboutUsAndVersionScreen(
 
     // حالات الحوارات
     var showFullPrivacyDialog by remember { mutableStateOf(false) }
-    var showDeveloperGateDialog by remember { mutableStateOf(false) }
     var showEditPrivacyUrlDialog by remember { mutableStateOf(false) }
     var customPrivacyUrlInput by remember { mutableStateOf("") }
-    var devTapCount by remember { mutableIntStateOf(0) }
-    val isDevMode = remember(context) { AdminGuard.isDashboardAccessAllowed(context) }
     var customPrivacyUrl by remember { mutableStateOf(prefs.getString("custom_privacy_url", "") ?: "") }
 
     // حالة فحص التحديثات
@@ -256,16 +253,7 @@ fun AboutUsAndVersionScreen(
                                     .size(70.dp)
                                     .clip(CircleShape)
                                     .background(PresetPrimary.copy(alpha = 0.15f))
-                                    .border(2.dp, Brush.radialGradient(listOf(PresetPrimary, PresetAccent, Color.Transparent)), CircleShape)
-                                    .clickable {
-                                        devTapCount++
-                                        if (devTapCount >= 7 && !isDevMode) {
-                                            showDeveloperGateDialog = true
-                                            devTapCount = 0
-                                        } else if (isDevMode) {
-                                            Toast.makeText(context, "وضع المطور مفعّل بالفعل 🛠️", Toast.LENGTH_SHORT).show()
-                                        }
-                                    },
+                                    .border(2.dp, Brush.radialGradient(listOf(PresetPrimary, PresetAccent, Color.Transparent)), CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -804,31 +792,6 @@ fun AboutUsAndVersionScreen(
                             }
                         }
 
-                        // خيار إضافي للمطور
-                        if (isDevMode) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End
-                            ) {
-                                TextButton(
-                                    onClick = {
-                                        customPrivacyUrlInput = customPrivacyUrl
-                                        showEditPrivacyUrlDialog = true
-                                    },
-                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
-                                ) {
-                                    Icon(Icons.Default.Edit, contentDescription = null, tint = PresetAccent, modifier = Modifier.size(13.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        if (customPrivacyUrl.isBlank()) "إضافة رابط ويب لمتجر Google Play ⚙️" else "تعديل رابط الويب ⚙️",
-                                        color = PresetAccent,
-                                        fontFamily = CairoFont,
-                                        fontSize = 10.sp
-                                    )
-                                }
-                            }
-                        }
                     }
                 }
             }
@@ -1048,10 +1011,6 @@ fun AboutUsAndVersionScreen(
                 }
             }
 
-            // 📬 نموذج الاتصال - اقتراح ميزات أو الإبلاغ عن أخطاء
-            item {
-                FeedbackContactForm()
-            }
         }
 
         // 📜 حوار سياسة الخصوصية والميثاق الكامل
@@ -1220,91 +1179,9 @@ fun AboutUsAndVersionScreen(
             )
         }
 
-        // 🛠️ حوار بوابة وضع المطور — بلا حقل كلمة مرور: كان الحقل زخرفياً (لا يُقرأ
-        // أبداً؛ التفعيل برتبة المطور السحابية فقط عبر AdminGuard)، فحُذف.
-        if (showDeveloperGateDialog) {
-            AlertDialog(
-                onDismissRequest = {
-                    showDeveloperGateDialog = false
-                },
-                containerColor = theme.background,
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.DeveloperMode, contentDescription = null, tint = PresetPrimary, modifier = Modifier.size(24.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("وضع المطور 🛠️", color = PresetPrimary, fontFamily = CairoFont, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    }
-                },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("وضع المطور يُفعَّل من سحابة Supabase فقط (رتبة مطور في حسابك)، ولا توجد كلمة مرور محلية. اضغط «فحص السحابة» للتحقق من رتبتك الحالية:", color = theme.textPrimary, fontFamily = CairoFont, fontSize = 12.sp)
-                    }
-                },
-                confirmButton = {
-                    Button(
-                        onClick = {
-                            val allowed = AdminGuard.isDashboardAccessAllowed(context)
-                            showDeveloperGateDialog = false
-                            if (allowed) {
-                                Toast.makeText(context, "تم التحقق السحابي: حسابك مفعل برتبة مطور! 🚀", Toast.LENGTH_LONG).show()
-                            } else {
-                                val currentRole = SupabaseServices.Auth.getUserRoleFromMetadata()
-                                Toast.makeText(context, "الرتبة السحابية الحالية ($currentRole): تفعيل رتبة المطور محصور بسحابة Supabase.", Toast.LENGTH_LONG).show()
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = PresetPrimary)
-                    ) {
-                        Text("فحص السحابة", color = DeepSlate, fontFamily = CairoFont, fontWeight = FontWeight.Bold)
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showDeveloperGateDialog = false }) {
-                        Text("إلغاء", color = theme.textTertiary, fontFamily = CairoFont)
-                    }
-                }
-            )
-        }
     }
 }
 
-@Composable
-fun FeedbackContactForm() {
-    val theme = QabasTheme.current
-    val context = LocalContext.current
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .luxuryCardStyle(shapeRadius = 18.dp, borderAlpha = 0.35f),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = qabasCardSurface())
-    ) {
-        Column(modifier = Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(Icons.Default.SupportAgent, contentDescription = null, tint = theme.primary, modifier = Modifier.size(32.dp))
-            Spacer(modifier = Modifier.height(8.dp))
-            Text("مركز التواصل مع المطور", color = theme.textPrimary, fontFamily = CairoFont, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-            Spacer(modifier = Modifier.height(5.dp))
-            Text(
-                "الاقتراحات، البلاغات، الاستفسارات، ومتابعة الردود في مكان واحد.",
-                color = qabasTextSecondary(), fontFamily = NotoSansFont, fontSize = 11.sp, textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(14.dp))
-            Button(
-                onClick = { AppNavigator.navigateTo(AppState.REQUEST_CHAT) },
-                modifier = Modifier.fillMaxWidth().height(46.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = PresetPrimary)
-            ) {
-                Icon(Icons.Default.Chat, contentDescription = null, tint = DeepSlate, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("فتح مركز التواصل", color = DeepSlate, fontFamily = CairoFont, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            TextButton(onClick = { QabasWebConfig.openCommunityGroup(context) }) {
-                Text("أو الانضمام إلى مجتمع خادم المسلم الرسمي", color = theme.success, fontFamily = CairoFont, fontSize = 11.sp)
-            }
-        }
-    }
-}
 
 @Composable
 fun PrivacySectionItem(number: String, title: String, desc: String) {
