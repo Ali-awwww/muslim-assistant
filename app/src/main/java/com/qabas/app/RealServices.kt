@@ -1059,29 +1059,6 @@ object RealGroqService {
 
 
 object RealFFmpegService {
-    suspend fun mergeVideo(segments: List<String>, outputPath: String, templateCommand: String): String = withContext(Dispatchers.IO) {
-        val validSegments = segments.filter { it.isNotBlank() && File(it).exists() && File(it).length() > 0 }
-        if (validSegments.isEmpty()) {
-            SystemLogsManager.addLog("ERROR", "لا توجد مقاطع صالحة للدمج — فشل إخراج الفيديو", ThemeDestructive)
-            return@withContext ""
-        }
-        try {
-            val context = AppServices.appContext
-            val ok = if (validSegments.size == 1) {
-                VideoProcessor.concatenateVideos(context, validSegments, outputPath)
-            } else {
-                VideoProcessor.concatenateVideosWithTransitions(context, validSegments, "dissolve", outputPath)
-            }
-            if (ok && VideoProcessor.isValidVideoFile(outputPath, minSizeBytes = 8_000L)) {
-                SystemLogsManager.addLog("SUCCESS", "تم دمج ${validSegments.size} مقاطع في ملف MP4 صالح ✅", ThemeSuccess)
-                return@withContext outputPath
-            }
-        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
-            Log.e("RealFFmpegService", "mergeVideo failed: ${e.message}", e)
-        }
-        SystemLogsManager.addLog("ERROR", "فشل دمج المقاطع في ملف فيديو صالح 🔴", ThemeDestructive)
-        return@withContext ""
-    }
 }
 
 /**
@@ -1190,40 +1167,10 @@ object AppServices {
         BugReportRepository.init(context.applicationContext)
     }
 
-    private var _giftManager: GiftManager? = null
-    fun getGiftManager(context: android.content.Context): GiftManager {
-        return _giftManager ?: synchronized(this) {
-            _giftManager ?: GiftManager(context.applicationContext).also { _giftManager = it }
-        }
-    }
 
-    private var _tierStateManager: TierStateManager? = null
-    fun getTierStateManager(context: android.content.Context): TierStateManager {
-        return _tierStateManager ?: synchronized(this) {
-            _tierStateManager ?: TierStateManager(context.applicationContext).also { _tierStateManager = it }
-        }
-    }
 
-    private var _analyticsService: AnalyticsService? = null
-    fun getAnalyticsService(context: android.content.Context): AnalyticsService {
-        return _analyticsService ?: synchronized(this) {
-            _analyticsService ?: RealAnalyticsService(context.applicationContext).also { _analyticsService = it }
-        }
-    }
 
-    private var _paymentService: PaymentService? = null
-    fun getPaymentService(context: android.content.Context): PaymentService {
-        return _paymentService ?: synchronized(this) {
-            _paymentService ?: RealPaymentService(context.applicationContext).also { _paymentService = it }
-        }
-    }
     
-    private var _accountService: AccountService? = null
-    fun getAccountService(context: android.content.Context): AccountService {
-        return _accountService ?: synchronized(this) {
-            _accountService ?: AccountService(context.applicationContext).also { _accountService = it }
-        }
-    }
 
     
 
@@ -1248,19 +1195,7 @@ object AppServices {
             return pollScript
         }
 
-        // 2) llama.cpp محلي (مجاني، offline) للسكربت
-        val localScript = try {
-            LlamaCppService.generateScriptLocal(idea, finalStyleDescription, contentType, contentTone)
-        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
-            Log.w("AppServices", "Local LLM unavailable: ${e.message}")
-            null
-        }
-        if (localScript != null && localScript.isNotEmpty()) {
-            SystemLogsManager.addLog("INFO", "تم توليد السكربت بـ llama.cpp محلياً ✅", ThemeSuccess)
-            return localScript
-        }
-
-        // 3) السحابي: Gemini
+        // 2) السحابي: Gemini
         return RealGeminiService.generateScript(idea, finalStyleDescription, contentType, contentTone)
     }
 
@@ -1282,20 +1217,7 @@ object AppServices {
             }
         }
 
-        // 2) llama.cpp محلي للمحادثات السريعة
-        if (messages.size == 1) {
-            val localResponse = try {
-                LlamaCppService.generate(messages[0].second, maxTokens = 256)
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
-                null
-            }
-            if (!localResponse.isNullOrBlank()) {
-                SystemLogsManager.addLog("INFO", "رد محلي بـ llama.cpp ✅", ThemeSuccess)
-                return localResponse!!
-            }
-        }
-
-        // 3) OpenRouter بمفتاحك (تجاوز تلقائي للمسبح + اختيار النموذج)
+        // 2) OpenRouter بمفتاحك (تجاوز تلقائي للمسبح + اختيار النموذج)
         run {
             val system = customSystemInstruction ?: TasteManager.getTasteContext(AppServices.appContext)
             val orResponse = try {
@@ -1307,7 +1229,7 @@ object AppServices {
             }
         }
 
-        // 2) السحابي: Groq → Gemini
+        // 3) السحابي: Groq → Gemini
         if (messages.size == 1 && customSystemInstruction.isNullOrBlank()) {
             val fastResponse = RealGroqService.chatOrGenerate(messages[0].second)
             if (!fastResponse.isNullOrBlank()) return fastResponse
@@ -1323,16 +1245,7 @@ object AppServices {
             return pollResponse
         }
 
-        // 2) llama.cpp محلي للمهام القصيرة
-        val localResponse = try {
-            LlamaCppService.generate(prompt, maxTokens = 256, temperature = 0.5f)
-        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
-        if (!localResponse.isNullOrBlank()) {
-            SystemLogsManager.addLog("INFO", "مهمة قصيرة محلياً بـ llama.cpp ✅", ThemeSuccess)
-            return localResponse!!
-        }
-
-        // 3) السحابي الذكي: التوجيه حسب المحرك الأسرع لحظياً (AiModelLatencyRouter)
+        // 2) السحابي الذكي: التوجيه حسب المحرك الأسرع لحظياً (AiModelLatencyRouter)
         val preferred = AiModelLatencyRouter.getEffectiveEngine()
 
         suspend fun callGroq(): String? = try { RealGroqService.chatOrGenerate(prompt) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
@@ -1355,89 +1268,6 @@ object AppServices {
         return RealGeminiService.analyzeVideoStyle(url)
     }
 
-    suspend fun generateVideo(
-        sceneDescription: String,
-        durationInSeconds: Int = 5,
-        tempo: String = Translator.tr("متوسط"),
-        colors: String = Translator.tr("افتراضي"),
-        transitions: String = Translator.tr("عادي"),
-        textAnim: String = Translator.tr("عادي"),
-        visualEffect: String = Translator.tr("لا يوجد")
-    ): String = withContext(Dispatchers.IO) {
-        try {
-            // 0. أولاً: التحقق من وجود مفتاح Higgsfield AI لتوليد فيديو حقيقي فائق الواقعية
-            if (HiggsfieldVideoService.isConfigured(appContext)) {
-                SystemLogsManager.addLog("INFO", "جاري توجيه المشهد لمحرك Higgsfield AI السينمائي 🎬...", ThemeSuccess)
-                val higgsfieldClip = HiggsfieldVideoService.generateTextToVideo(
-                    context = appContext,
-                    prompt = sceneDescription,
-                    cameraMotion = "cinematic",
-                    durationSeconds = durationInSeconds.coerceIn(3, 10)
-                )
-                if (higgsfieldClip != null && higgsfieldClip.exists() && higgsfieldClip.length() > 0) {
-                    SystemLogsManager.addLog("SUCCESS", "تم توليد الفيديو السينمائي بنجاح عبر Higgsfield AI (${higgsfieldClip.name}) ✨", ThemeSuccess)
-                    return@withContext higgsfieldClip.absolutePath
-                } else {
-                    SystemLogsManager.addLog("WARN", "تعذر إتمام التوليد السحابي عبر Higgsfield، الانتقال السلس للمحرك المحلي البديل", ThemeWarning)
-                }
-            }
-
-            val outVideoFile = File(appContext.cacheDir, "scene_clip_${System.currentTimeMillis()}_${(1000..9999).random()}.mp4")
-            
-            // 1. Fetch relevant media/image from Pixabay
-            var downloadedImage: File? = null
-            val imageUrl = RealMediaLibraryService.fetchMedia(sceneDescription, "image")
-            if (imageUrl.isNotBlank()) {
-                downloadedImage = downloadImageToCache(imageUrl)
-                if (downloadedImage != null && downloadedImage.exists() && downloadedImage.length() > 0) {
-                    SystemLogsManager.addLog("INFO", "تم جلب صورة مناسبة للمشهد من مكتبة الوسائط بنجاح ✅", ThemeSuccess)
-                } else {
-                    SystemLogsManager.addLog("WARN", "تعذر تنزيل الصورة من الرابط، جاري الانتقال للمشهد الافتراضي الوقور", QabasGold)
-                }
-            } else {
-                SystemLogsManager.addLog("INFO", "لم يُعثر على صورة في المكتبة، سيتم إنشاء مشهد بتصميم وقور 🎨", QabasGold)
-            }
-
-            // 2. Generate video clip from image
-            val imageToProcess = downloadedImage ?: createSolidFallbackImage(sceneDescription, colors, visualEffect)
-            if (imageToProcess != null && imageToProcess.exists()) {
-                val genSuccess = VideoProcessor.generateVideoFromImage(
-                    context = appContext,
-                    imagePath = imageToProcess.absolutePath,
-                    durationInSeconds = durationInSeconds.coerceAtLeast(3),
-                    outputPath = outVideoFile.absolutePath
-                )
-                if (genSuccess && outVideoFile.exists() && outVideoFile.length() > 0) {
-                    SystemLogsManager.addLog("SUCCESS", "تم تحويل المشهد إلى كليب محلي بنجاح (${outVideoFile.name}) ✅", ThemeSuccess)
-                    return@withContext outVideoFile.absolutePath
-                } else {
-                    SystemLogsManager.addLog("WARN", "فشل تحويل الصورة بالمعالج، جاري المحاولة بالقالب الاحتياطي", ThemeDestructive)
-                }
-            }
-
-            // 3. Fallback: create solid styled canvas and convert to video
-            val fallbackImg = createSolidFallbackImage(sceneDescription, colors, visualEffect)
-            if (fallbackImg != null && fallbackImg.exists()) {
-                val fallbackSuccess = VideoProcessor.generateVideoFromImage(
-                    context = appContext,
-                    imagePath = fallbackImg.absolutePath,
-                    durationInSeconds = durationInSeconds.coerceAtLeast(3),
-                    outputPath = outVideoFile.absolutePath
-                )
-                if (fallbackSuccess && outVideoFile.exists() && outVideoFile.length() > 0) {
-                    SystemLogsManager.addLog("SUCCESS", "تم توليد كليب المشهد بالخلفية الوقورة بنجاح ✅", ThemeSuccess)
-                    return@withContext outVideoFile.absolutePath
-                }
-            }
-
-            SystemLogsManager.addLog("ERROR", "تعذر توليد كليب المشهد المحلي 🔴", ThemeDestructive)
-            ""
-        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
-            Log.e("AppServices", "Error generating scene video clip", e)
-            SystemLogsManager.addLog("ERROR", "فشل توليد كليب المشهد: ${e.localizedMessage ?: e.message} 🔴", ThemeDestructive)
-            ""
-        }
-    }
 
     private suspend fun downloadImageToCache(urlStr: String): File? = withContext(Dispatchers.IO) {
         if (urlStr.isBlank()) return@withContext null
