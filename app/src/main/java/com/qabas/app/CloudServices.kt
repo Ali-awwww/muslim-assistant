@@ -121,27 +121,12 @@ object CloudServices {
     // --- خدمة قاعدة البيانات (Supabase + Local Database) ---
     object Database {
 
-        suspend fun saveUser(userId: String, name: String, email: String, type: String = "مجاني") {
-            SupabaseServices.Database.saveUser(userId, name, email, type)
-        }
 
-        suspend fun saveUserToCloud(
-            userId: String,
-            name: String,
-            email: String,
-            type: String,
-            projectCount: Int = 0
-        ): Boolean {
-            return SupabaseServices.Database.saveUser(userId, name, email, type)
-        }
 
         suspend fun updateUserRole(userId: String, userEmail: String, newType: String): Boolean {
             return SupabaseServices.Database.updateUserRole(userId, newType)
         }
 
-        suspend fun updateUserSuspension(userId: String, userEmail: String, isSuspended: Boolean): Boolean {
-            return SupabaseServices.Database.updateUserSuspension(userId, isSuspended)
-        }
 
         suspend fun getAllUsers(): List<Map<String, Any>> {
             return SupabaseServices.Database.getAllUsers().map {
@@ -155,17 +140,7 @@ object CloudServices {
             }
         }
 
-        suspend fun sweepExpiredRoles(): Int = 0
 
-        suspend fun getUserTimeline(uid: String): List<Map<String, Any>> {
-            return SupabaseServices.Database.getUserProjects(uid).map {
-                mapOf(
-                    "kind" to "project",
-                    "title" to it.title,
-                    "ts" to System.currentTimeMillis()
-                )
-            }
-        }
 
         // جلب المشاريع من السحابة
         suspend fun getUserProjects(): List<Project> {
@@ -184,103 +159,22 @@ object CloudServices {
         }
 
         // جلب المشاريع المنشورة في مجتمع الإلهام (Reels Feed)
-        suspend fun getFeedProjects(): List<Project> {
-            return SupabaseServices.Database.getFeed().map {
-                Project(
-                    id = it.id,
-                    title = it.title,
-                    idea = it.description ?: "",
-                    analysis = "",
-                    resources = "",
-                    settings = "",
-                    script = "",
-                    cost = it.cost,
-                    userId = it.userId ?: ""
-                )
-            }
-        }
 
         // جلب لوحة شرف نقاط المجتمع (الأولوية 5): من `user_points` /
         // `points_ledger` بنافذة زمنية حقيقية، لا من عمود `strikes` القديم.
         // `views` تُترك فارغة عمداً: لا توجد مشاهدات حقيقية لكل متصدر،
         // فلا تُخترع أرقام مشاهدات. `movement` سهم حراك الأسبوع السابق
         // فقط، وnull تعني "لا بيانات سابقة" فلا يظهر سهم.
-        suspend fun getLeaderboard(window: String = "الأسبوع"): List<CreatorStats> {
-            val pointsWindow = when (window) {
-                "الأسبوع الماضي" -> SupabaseServices.PointsWindow.LAST_WEEK
-                "الشهر" -> SupabaseServices.PointsWindow.MONTH
-                "الكل" -> SupabaseServices.PointsWindow.ALL_TIME
-                else -> SupabaseServices.PointsWindow.WEEK
-            }
-            val currentUserId = Auth.getCurrentUserId()
-            val list = SupabaseServices.Database.getCommunityPointsLeaderboard(pointsWindow)
-            return list.mapIndexed { idx, row ->
-                CreatorStats(
-                    name = row.name,
-                    rank = idx + 1,
-                    points = row.points.toInt(),
-                    views = "",
-                    badge = if (idx == 0) "👑" else if (idx == 1) "🥈" else if (idx == 2) "🥉" else "⭐",
-                    isCurrentUser = currentUserId != null && row.userId == currentUserId,
-                    userId = row.userId,
-                    movement = row.previousRank?.let { prevRank -> prevRank - (idx + 1) }
-                )
-            }
-        }
 
-        /** توافق: الافتراضي نافذة الأسبوع الحالي. */
-        suspend fun getLeaderboard(): List<CreatorStats> = getLeaderboard("الأسبوع")
-
-        /** سجل نقاط المستخدم نفسه (الأحدث أولاً) — فارغ للزائر أو عند غياب السحابة. */
-        suspend fun getMyPointsLedger(limit: Long = 30L): List<SupabaseServices.Database.PointsLedgerRow> {
-            val userId = Auth.getCurrentUserId() ?: return emptyList()
-            return SupabaseServices.Database.getMyPointsLedger(userId, limit)
-        }
-
-        /** إجماليات نقاط المستخدم نفسه (أسبوع/شهر/كل الأوقات) — أصفار للزائر أو عند غياب السحابة. */
-        suspend fun getMyPointsTotals(): SupabaseServices.Database.MyPointsTotals {
-            val userId = Auth.getCurrentUserId() ?: return SupabaseServices.Database.MyPointsTotals()
-            return SupabaseServices.Database.getMyPointsTotals(userId)
-        }
-
-        /** ترتيب المستخدم نفسه في نافذة لوحة الشرف — null بلا نقاط فيها أو للزائر. */
-        suspend fun getMyLeaderboardRank(window: String = "الأسبوع"): Int? {
-            val userId = Auth.getCurrentUserId() ?: return null
-            val pointsWindow = when (window) {
-                "الأسبوع الماضي" -> SupabaseServices.PointsWindow.LAST_WEEK
-                "الشهر" -> SupabaseServices.PointsWindow.MONTH
-                "الكل" -> SupabaseServices.PointsWindow.ALL_TIME
-                else -> SupabaseServices.PointsWindow.WEEK
-            }
-            return SupabaseServices.Database.getMyLeaderboardRank(pointsWindow, userId)
-        }
-
+        
+        
+        
+        
         // تسجيل عملية شراء
-        suspend fun recordPurchase(productId: String, purchaseToken: String) {
-            SupabaseServices.Database.recordTransaction(
-                id = java.util.UUID.randomUUID().toString(),
-                userId = Auth.getCurrentUserId() ?: "local_user",
-                productId = productId,
-                purchaseToken = purchaseToken,
-                priceAmount = 0.0
-            )
-        }
 
         // تسجيل عمليات فحص حارس المحتوى في السحابة
-        suspend fun recordContentGuardCheck(text: String, verdict: String, score: Int, reason: String) {
-            SupabaseServices.Database.recordContentGuardCheck(
-                id = "guard_${System.currentTimeMillis()}",
-                userId = Auth.getCurrentUserId() ?: "local_user",
-                snippet = text.take(200),
-                verdict = verdict,
-                score = score,
-                reason = reason
-            )
-        }
 
-        fun observeGuardLogs(): Flow<List<Map<String, Any>>> = flowOf(emptyList())
 
-        fun observeAllTransactions(): Flow<List<Map<String, Any>>> = TransactionManager.transactionsFlow
 
         // إدارة كائنات الأنماط الفنية
         suspend fun saveStyleObjectToCloud(styleObject: StyleObject): Boolean {
@@ -312,16 +206,6 @@ object CloudServices {
         }
 
         // إدارة أنماط الماستر المركبة
-        suspend fun saveMasterStyleToCloud(masterStyle: MasterStyle): Boolean {
-            return SupabaseServices.Database.saveMasterStyle(
-                id = masterStyle.id,
-                name = masterStyle.name,
-                description = masterStyle.description,
-                userId = Auth.getCurrentUserId() ?: "local_user",
-                compliance = masterStyle.islamicAestheticComplianceScore,
-                payloadJson = "{}"
-            )
-        }
 
     }
 }
