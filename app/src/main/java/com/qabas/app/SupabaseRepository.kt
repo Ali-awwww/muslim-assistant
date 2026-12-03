@@ -956,6 +956,7 @@ class SupabaseRepository(
 
 
 
+
     suspend fun getScholarLectures(scholarId: String): Result<List<SupabaseServices.ScholarLectureRow>> = withContext(Dispatchers.IO) {
         if (!isAvailable) return@withContext Result.success(emptyList())
         runCatching {
