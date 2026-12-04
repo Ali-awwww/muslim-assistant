@@ -23,7 +23,7 @@ import kotlinx.coroutines.withContext
  * 3. Supabase Auth signs in with that id token (`loginWithGoogle`).
  * 4. The existing post-login path runs: `ensureUser` (creates the `users`
  *    row with a generated custom id / account number for first-time Google
- *    users), the active-session claim, role sync, local account registry and
+ *    users), the active-session claim, local account registry and
  *    the `qabas_prefs` session fields — the same fields the email login
  *    writes, so the rest of the app cannot tell how the user signed in.
  * 5. If the user arrived as a guest, their local data is migrated to the
@@ -155,7 +155,6 @@ object GoogleSignInFlow {
             apply()
         }
 
-        CloudServices.syncAdminClaim(context)
         val emailConfirmed = SupabaseServices.Auth.refreshEmailConfirmationState() ?: true
 
         var guestMigrated = false
