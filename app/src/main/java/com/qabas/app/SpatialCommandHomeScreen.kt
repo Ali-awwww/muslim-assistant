@@ -113,13 +113,13 @@ fun SpatialCommandHomeScreen(
                 showCityDialog = true
                 Toast.makeText(
                     context,
-                    "تم تحديد موقعك: ${detectedCity.nameAr}. أبقِه أو اختر مدينة أخرى.",
+                    Translator.trf("تم تحديد موقعك: {0}. أبقِه أو اختر مدينة أخرى.", detectedCity.nameAr),
                     Toast.LENGTH_LONG
                 ).show()
             } else {
                 Toast.makeText(
                     context,
-                    "تعذر تحديد الموقع. تحقق من تفعيل الموقع وحاول مجددًا أو اختر المدينة يدويًا.",
+                    Translator.tr("تعذر تحديد الموقع. تحقق من تفعيل الموقع وحاول مجددًا أو اختر المدينة يدويًا."),
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -134,7 +134,7 @@ fun SpatialCommandHomeScreen(
         } else {
             Toast.makeText(
                 context,
-                "لم يُمنح إذن الموقع. يمكنك اختيار المدينة يدويًا من قسم مواقيت الصلاة.",
+                Translator.tr("لم يُمنح إذن الموقع. يمكنك اختيار المدينة يدويًا من قسم مواقيت الصلاة."),
                 Toast.LENGTH_LONG
             ).show()
         }
@@ -292,7 +292,7 @@ fun SpatialCommandHomeScreen(
                                     ) {
                                         Icon(
                                             if (isAudioPlaying) Icons.Default.PauseCircle else Icons.Default.PlayCircle,
-                                            contentDescription = if (isAudioPlaying) "إيقاف مؤقت" else "تشغيل",
+                                            contentDescription = if (isAudioPlaying) Translator.tr("إيقاف مؤقت") else Translator.tr("تشغيل"),
                                             tint = audioPlayIconColor,
                                             modifier = Modifier.size(28.dp)
                                         )
@@ -445,7 +445,7 @@ fun SpatialCommandHomeScreen(
             onCitySelected = { newCity ->
                 selectedCity = newCity
                 showCityDialog = false
-                Toast.makeText(context, "تم ضبط مواقيت الصلاة لمدينة ${newCity.nameAr} (${newCity.countryAr})", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, Translator.trf("تم ضبط مواقيت الصلاة لمدينة {0} ({1})", newCity.nameAr, newCity.countryAr), Toast.LENGTH_SHORT).show()
             }
         )
     }
@@ -506,7 +506,7 @@ private fun SpatialHudTopBar(
             ) {
                 Icon(
                     imageVector = Icons.Default.Menu,
-                    contentDescription = "فتح القائمة",
+                    contentDescription = Translator.tr("فتح القائمة"),
                     tint = theme.primary,
                     modifier = Modifier.size(22.dp)
                 )
@@ -515,7 +515,7 @@ private fun SpatialHudTopBar(
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "خادم المسلم",
+                        text = Translator.tr("خادم المسلم"),
                         color = theme.textPrimary,
                         fontFamily = CairoFont,
                         fontWeight = FontWeight.Bold,
@@ -532,7 +532,7 @@ private fun SpatialHudTopBar(
                     )
                 }
                 Text(
-                    text = "استوديو الإنتاج الدعوي",
+                    text = Translator.tr("استوديو الإنتاج الدعوي"),
                     color = theme.textSecondary,
                     fontFamily = NotoSansFont,
                     fontSize = 11.sp,
@@ -560,7 +560,7 @@ private fun SpatialHudTopBar(
                 ) {
                     Icon(
                         Icons.Default.CloudDownload,
-                        contentDescription = "مركز التنزيلات",
+                        contentDescription = Translator.tr("مركز التنزيلات"),
                         tint = theme.accent,
                         modifier = Modifier.size(19.dp)
                     )
@@ -588,7 +588,7 @@ private fun SpatialHudTopBar(
                     ) {
                         Icon(
                             Icons.Default.NotificationsNone,
-                            contentDescription = "الإشعارات",
+                            contentDescription = Translator.tr("الإشعارات"),
                             tint = theme.textPrimary,
                             modifier = Modifier.size(20.dp)
                         )
@@ -601,7 +601,7 @@ private fun SpatialHudTopBar(
                 ) {
                     Icon(
                         Icons.Default.PersonOutline,
-                        contentDescription = "الملف الشخصي",
+                        contentDescription = Translator.tr("الملف الشخصي"),
                         tint = theme.primary,
                         modifier = Modifier.size(20.dp)
                     )
@@ -613,7 +613,7 @@ private fun SpatialHudTopBar(
                 ) {
                     Icon(
                         Icons.Default.Settings,
-                        contentDescription = "الإعدادات",
+                        contentDescription = Translator.tr("الإعدادات"),
                         tint = theme.textSecondary,
                         modifier = Modifier.size(19.dp)
                     )
@@ -687,7 +687,7 @@ private fun SpatialSpiritualBeacon(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
-                                text = "متبقي:",
+                                text = Translator.tr("متبقي:"),
                                 color = theme.textSecondary,
                                 fontFamily = CairoFont,
                                 fontSize = 11.sp
@@ -750,7 +750,7 @@ private fun SpatialSpiritualBeacon(
                         Icon(Icons.Default.Explore, contentDescription = null, tint = theme.primary, modifier = Modifier.size(14.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "اتجاه القبلة: ${prayerTimes.qiblaDirectionDeg.toInt()}°",
+                            text = Translator.trf("اتجاه القبلة: {0}°", prayerTimes.qiblaDirectionDeg.toInt()),
                             color = theme.textPrimary,
                             fontSize = 11.sp,
                             fontFamily = CairoFont,
@@ -758,7 +758,7 @@ private fun SpatialSpiritualBeacon(
                         )
                     }
                     Text(
-                        text = "المسافة إلى مكة: ${prayerTimes.distanceToMakkahKm} كم",
+                        text = Translator.trf("المسافة إلى مكة: {0} كم", prayerTimes.distanceToMakkahKm),
                         color = theme.textSecondary,
                         fontSize = 11.sp,
                         fontFamily = NotoSansFont
@@ -786,7 +786,7 @@ private fun SpatialSpiritualBeacon(
                     ) {
                         Icon(Icons.Default.Favorite, contentDescription = null, tint = Color(0xFFFF2D55), modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("الأذكار وحصن المسلم", color = Color(0xFFFF2D55), fontFamily = CairoFont, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(Translator.tr("الأذكار وحصن المسلم"), color = Color(0xFFFF2D55), fontFamily = CairoFont, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                 }
             }
@@ -825,19 +825,19 @@ private fun SpatialDraftRestoreCard(
                 }
                 Spacer(modifier = Modifier.width(10.dp))
                 Column {
-                    Text("مسودة محفوظة في ذاكرة العمل", color = theme.textPrimary, fontFamily = CairoFont, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Text(snippet.ifBlank { "استعد تعديلات الفيديو السابقة" }, color = theme.textSecondary, fontFamily = NotoSansFont, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(Translator.tr("مسودة محفوظة في ذاكرة العمل"), color = theme.textPrimary, fontFamily = CairoFont, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(snippet.ifBlank { Translator.tr("استعد تعديلات الفيديو السابقة") }, color = theme.textSecondary, fontFamily = NotoSansFont, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onRestore) {
-                    Text("استعادة", color = theme.primary, fontFamily = CairoFont, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(Translator.tr("استعادة"), color = theme.primary, fontFamily = CairoFont, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
                 IconButton(
                     onClick = onDismiss,
                     modifier = Modifier.size(48.dp)
                 ) {
-                    Icon(Icons.Default.Close, contentDescription = "تجاهل", tint = theme.textSecondary, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Close, contentDescription = Translator.tr("تجاهل"), tint = theme.textSecondary, modifier = Modifier.size(16.dp))
                 }
             }
         }
@@ -851,8 +851,8 @@ private fun SpatialSectorTabs(
 ) {
     val theme = QabasTheme.current
     val sectors = listOf(
-        Triple(1, "مِشكاة الهُدى", Icons.Default.Mosque),
-        Triple(2, "الأدوات والذكاء", Icons.Default.Psychology),
+        Triple(1, Translator.tr("مِشكاة الهُدى"), Icons.Default.Mosque),
+        Triple(2, Translator.tr("الأدوات والذكاء"), Icons.Default.Psychology),
     )
 
     LazyRow(
@@ -914,7 +914,7 @@ private fun SpatialHudStatsHeader(
     val savedDisplayName = (
         prefs.getString("user_display_name", null)
             ?: CloudServices.Auth.currentUser.value?.displayName
-    )?.trim()?.takeIf { it.isNotBlank() } ?: "مستخدم خادم المسلم"
+    )?.trim()?.takeIf { it.isNotBlank() } ?: Translator.tr("مستخدم خادم المسلم")
 
     val calendar = Calendar.getInstance().apply { timeInMillis = currentTimeMillis }
     val hourFormat = remember { java.text.SimpleDateFormat("HH", Locale.getDefault()) }
@@ -923,11 +923,18 @@ private fun SpatialHudStatsHeader(
     val clockHour = hourFormat.format(calendar.time)
     val clockMinute = minuteFormat.format(calendar.time)
     val clockSecond = secondFormat.format(calendar.time)
-    val dateFormat = remember { java.text.SimpleDateFormat("EEEE، d MMMM yyyy", Locale("ar")) }
+    // v1.4.2 (203): التاريخ يتبع لغة الواجهة؛ مفتاح remember هو اللغة
+    // فيُعاد إنشاء التنسيق عند تبديلها (بلا المفتاح لبقي التاريخ عربياً).
+    val dateFormat = remember(Translator.currentLanguage) {
+        java.text.SimpleDateFormat(
+            if (Translator.currentLanguage == "en") "EEEE, d MMMM yyyy" else "EEEE، d MMMM yyyy",
+            if (Translator.currentLanguage == "en") Locale.US else Locale("ar")
+        )
+    }
     val formattedDate = dateFormat.format(calendar.time)
 
     val isAm = calendar.get(Calendar.AM_PM) == Calendar.AM
-    val amPmLabel = if (isAm) "صباحًا" else "مساءً"
+    val amPmLabel = if (isAm) Translator.tr("صباحًا") else Translator.tr("مساءً")
 
     AppleCard(
         modifier = Modifier
@@ -956,7 +963,10 @@ private fun SpatialHudStatsHeader(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = savedDisplayName.firstOrNull()?.toString() ?: "ق",
+                            // v1.4.2 (203): الحرف البديل للصورة الرمزية
+                            // يتبع اللغة — «ق» عربياً و«M» إنجليزياً.
+                            text = savedDisplayName.firstOrNull()?.toString()
+                                ?: if (Translator.currentLanguage == "en") "M" else "ق",
                             color = theme.primary,
                             fontFamily = CairoFont,
                             fontWeight = FontWeight.Bold,
@@ -966,7 +976,7 @@ private fun SpatialHudStatsHeader(
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "مرحبًا بك",
+                            text = Translator.tr("مرحبًا بك"),
                             color = theme.textSecondary,
                             fontFamily = CairoFont,
                             fontSize = 11.5.sp
@@ -997,7 +1007,7 @@ private fun SpatialHudStatsHeader(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.MyLocation,
-                                contentDescription = "تحديد موقعي تلقائيًا",
+                                contentDescription = Translator.tr("تحديد موقعي تلقائيًا"),
                                 tint = theme.primary,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -1041,7 +1051,7 @@ private fun SpatialHudStatsHeader(
                         ) {
                             Icon(Icons.Default.Event, contentDescription = null, tint = theme.primary, modifier = Modifier.size(14.dp))
                             Text(
-                                text = "التقويم الهجري",
+                                text = Translator.tr("التقويم الهجري"),
                                 color = theme.primary,
                                 fontFamily = CairoFont,
                                 fontWeight = FontWeight.Bold,
@@ -1109,7 +1119,7 @@ private fun SpatialHudStatsHeader(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "الوقت الآن",
+                                text = Translator.tr("الوقت الآن"),
                                 color = theme.primary,
                                 fontFamily = CairoFont,
                                 fontWeight = FontWeight.Bold,
