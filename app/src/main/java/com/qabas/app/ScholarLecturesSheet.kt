@@ -24,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -60,19 +59,29 @@ fun ScholarLecturesSheet(
 
     val scope = rememberCoroutineScope()
     var isSyncing by remember { mutableStateOf(false) }
-    var showSqlHelpDialog by remember { mutableStateOf(false) }
 
+    // v1.4.2 (F1): the success toast used to fire whenever the sync functions
+    // returned — even when the cloud fetch had failed silently (the getters
+    // swallow their own errors and the sync functions swallowed the rest),
+    // so the dead project still produced "تمت المزامنة … بنجاح" (§3). The
+    // sync functions now return Pair(data, cloudReached), gated on the live
+    // Database.ping() probe, and the toast reports the real outcome — the
+    // same honest wording as the Settings sync buttons.
     fun triggerCloudSync(showToast: Boolean = true) {
         scope.launch {
             isSyncing = true
             try {
-                val cloudLecs = prefs.syncLecturesFromCloud(scholar.id)
-                val cloudProps = prefs.syncProposalsFromCloud(scholar.id)
+                val (cloudLecs, lecturesOk) = prefs.syncLecturesFromCloud(scholar.id)
+                val (cloudProps, proposalsOk) = prefs.syncProposalsFromCloud(scholar.id)
                 officialLectures = cloudLecs
                 userProposals = cloudProps
                 onLecturesCountChanged(cloudLecs.size)
                 if (showToast) {
-                    Toast.makeText(context, "تمت المزامنة مع سحابة Supabase بنجاح", Toast.LENGTH_SHORT).show()
+                    if (lecturesOk && proposalsOk) {
+                        Toast.makeText(context, "تمت المزامنة مع سحابة Supabase بنجاح", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(context, "تعذرت المزامنة بالسحابة — تم الحفظ محلياً", Toast.LENGTH_SHORT).show()
+                    }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
                 if (showToast) {
@@ -180,6 +189,15 @@ fun ScholarLecturesSheet(
             Spacer(modifier = Modifier.height(12.dp))
 
             // شريط المزامنة السحابية (Supabase Cloud Sync Status Bar)
+            // v1.4.2 (F1): the dot/title used to read SupabaseServices.isSupabaseAvailable
+            // (a LOCAL config check only) and claim "سحابة Supabase متصلة للجميع"
+            // for the DELETED project, and the subtitle promised that every
+            // addition "ينشر سحابياً" — same §3 violation class as the v1.4.1
+            // loading-screen step. The bar is now always local; the sync
+            // button stays because it attempts a real sync and now toasts its
+            // real outcome (see triggerCloudSync above). Revival caveat: if
+            // Supabase is ever restored, this needs a real reachability probe
+            // before it may claim a connection again.
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -201,20 +219,20 @@ fun ScholarLecturesSheet(
                     ) {
                         Surface(
                             shape = CircleShape,
-                            color = if (SupabaseServices.isSupabaseAvailable) theme.success else theme.warning,
+                            color = theme.textSecondary,
                             modifier = Modifier.size(8.dp)
                         ) {}
                         Spacer(modifier = Modifier.width(8.dp))
                         Column {
                             Text(
-                                text = if (SupabaseServices.isSupabaseAvailable) "سحابة Supabase متصلة للجميع" else "الوضع المحلي (Offline)",
+                                text = "الوضع المحلي (Offline)",
                                 fontFamily = CairoFont,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 11.5.sp,
                                 color = theme.textPrimary
                             )
                             Text(
-                                text = if (isSyncing) "جاري تحديث البيانات السحابية..." else "أي إضافة تنشر سحابياً ليراها الجميع",
+                                text = if (isSyncing) "جاري تحديث البيانات السحابية..." else "الإضافات تُحفظ على جهازك — النشر السحابي غير متاح حالياً",
                                 fontFamily = NotoSansFont,
                                 fontSize = 10.5.sp,
                                 color = theme.textSecondary
@@ -243,34 +261,6 @@ fun ScholarLecturesSheet(
                                     contentDescription = "مزامنة الآن",
                                     tint = theme.primary,
                                     modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-
-                        Surface(
-                            onClick = { showSqlHelpDialog = true },
-                            modifier = Modifier.heightIn(min = 40.dp),
-                            shape = RoundedCornerShape(8.dp),
-                            color = theme.cardSurface,
-                            border = BorderStroke(0.75.dp, theme.separator)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    Icons.Default.Code,
-                                    contentDescription = "كود SQL",
-                                    tint = theme.textPrimary,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "SQL",
-                                    fontFamily = CairoFont,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = theme.textPrimary
                                 )
                             }
                         }
@@ -463,7 +453,7 @@ fun ScholarLecturesSheet(
                 prefs.addDeveloperLecture(newLec)
                 refreshAll()
                 showDevAddDialog = false
-                Toast.makeText(context, "تم نشر الدرس المعتمد بنجاح", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "تم حفظ الدرس المعتمد على جهازك", Toast.LENGTH_SHORT).show()
             }
         )
     }
@@ -476,23 +466,14 @@ fun ScholarLecturesSheet(
                 prefs.addUserProposal(newProp)
                 refreshAll()
                 showUserProposalDialog = false
-                Toast.makeText(context, "بارك الله فيك، تم إرسال مقترح الدرس بنجاح وسيحفظ سحابياً", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "بارك الله فيك، حُفظ مقترح الدرس على جهازك", Toast.LENGTH_SHORT).show()
             }
         )
     }
 
-    if (showSqlHelpDialog) {
-        SupabaseSqlHelpDialog(
-            onDismiss = { showSqlHelpDialog = false },
-            onCopySql = {
-                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                val clip = ClipData.newPlainText("Supabase Qabas SQL Schema", SUPABASE_SCHOLAR_SQL.trimIndent())
-                clipboard.setPrimaryClip(clip)
-                Toast.makeText(context, "تم نسخ كود SQL بنجاح! الصقه في Supabase SQL Editor واضغط Run", Toast.LENGTH_LONG).show()
-                showSqlHelpDialog = false
-            }
-        )
-    }
+    // v1.4.2 (242): حُذف حوار مساعدة SQL للعلماء (SupabaseSqlHelpDialog +
+    // SUPABASE_SCHOLAR_SQL) — كان يرشد المستخدم لإعداد جداول في مشروع
+    // Supabase محذوف؛ لا مشروع يعمل ولا مزامنة تعمل.
 }
 
 /**
@@ -1159,157 +1140,3 @@ fun shareProposal(context: Context, proposal: LectureProposal) {
         Toast.makeText(context, "تعذر فتح نافذة المشاركة", Toast.LENGTH_SHORT).show()
     }
 }
-
-/**
- * نافذة إرشادية تعرض خطوات إعداد جداول Supabase للسحابة مع زر نسخ كود SQL بضغطة واحدة
- */
-@Composable
-fun SupabaseSqlHelpDialog(
-    onDismiss: () -> Unit,
-    onCopySql: () -> Unit
-) {
-    val theme = QabasTheme.current
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            Button(
-                onClick = onCopySql,
-                colors = ButtonDefaults.buttonColors(containerColor = theme.primary, contentColor = theme.onPrimary),
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.heightIn(min = 48.dp)
-            ) {
-                Icon(Icons.Default.ContentCopy, contentDescription = null, tint = theme.onPrimary, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("نسخ كود SQL بالكامل", fontFamily = CairoFont, fontWeight = FontWeight.Bold, color = theme.onPrimary)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text("إغلاق", fontFamily = CairoFont, color = theme.textSecondary)
-            }
-        },
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.CloudSync, contentDescription = null, tint = theme.primary, modifier = Modifier.size(24.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("تهيئة سحابة Supabase", fontFamily = CairoFont, fontWeight = FontWeight.Bold, fontSize = 16.5.sp, color = theme.textPrimary)
-            }
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-            ) {
-                Text(
-                    text = "لكي تظهر الدروس ومقترحات المستخدمين للجميع عبر السحابة، يجب إنشاء الجداول وسياسات الأمان في مشروعك بـ Supabase مرة واحدة فقط:",
-                    fontFamily = NotoSansFont,
-                    fontSize = 12.5.sp,
-                    color = theme.textPrimary,
-                    lineHeight = 18.sp
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Surface(
-                    color = theme.secondarySurface,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        Text("1. ادخل إلى لوحة تحكم مشروعك في supabase.com", fontFamily = CairoFont, fontSize = 12.sp, color = theme.textPrimary, fontWeight = FontWeight.SemiBold)
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text("2. اختر SQL Editor من القائمة الجانبية.", fontFamily = CairoFont, fontSize = 12.sp, color = theme.textPrimary, fontWeight = FontWeight.SemiBold)
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text("3. اضغط زر النسخ أدناه، والصق الكود ثم اضغط Run.", fontFamily = CairoFont, fontSize = 12.sp, color = theme.textPrimary, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = "معاينة كود الجداول والسياسات:",
-                    fontFamily = CairoFont,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 11.5.sp,
-                    color = theme.primary
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Surface(
-                    color = theme.secondarySurface,
-                    shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(0.75.dp, theme.separator),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 140.dp)
-                ) {
-                    Text(
-                        text = SUPABASE_SCHOLAR_SQL.trim(),
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 10.sp,
-                        color = theme.textPrimary,
-                        modifier = Modifier
-                            .padding(8.dp)
-                            .verticalScroll(rememberScrollState())
-                    )
-                }
-            }
-        },
-        containerColor = theme.cardSurface,
-        shape = RoundedCornerShape(16.dp)
-    )
-}
-
-const val SUPABASE_SCHOLAR_SQL = """
--- 1. جدول الدروس والمحاضرات المعتمدة
-CREATE TABLE IF NOT EXISTS public.scholar_lectures (
-    id TEXT PRIMARY KEY,
-    scholar_id TEXT NOT NULL,
-    scholar_name TEXT,
-    title TEXT NOT NULL,
-    speaker TEXT DEFAULT '',
-    url TEXT NOT NULL,
-    type TEXT DEFAULT 'يوتيوب / مرئي',
-    category TEXT DEFAULT 'سيرة وعبر',
-    synopsis TEXT DEFAULT '',
-    duration_approx TEXT DEFAULT '',
-    is_official BOOLEAN DEFAULT TRUE,
-    notes TEXT DEFAULT '',
-    added_at_millis BIGINT DEFAULT (EXTRACT(EPOCH FROM NOW()) * 1000)::BIGINT,
-    created_at TIMESTAMPTZ DEFAULT NOW()
-);
-
-CREATE INDEX IF NOT EXISTS idx_scholar_lectures_scholar_id ON public.scholar_lectures(scholar_id);
-
--- 2. جدول مقترحات المستخدمين وتصويتاتهم
-CREATE TABLE IF NOT EXISTS public.scholar_proposals (
-    id TEXT PRIMARY KEY,
-    scholar_id TEXT NOT NULL,
-    scholar_name TEXT,
-    suggested_title TEXT NOT NULL,
-    suggested_speaker TEXT DEFAULT '',
-    suggested_url TEXT DEFAULT '',
-    suggested_topic TEXT DEFAULT 'سيرة وعبر',
-    rationale TEXT DEFAULT '',
-    user_proposer_name TEXT DEFAULT 'طالب علم',
-    upvotes_count INTEGER DEFAULT 1,
-    status TEXT DEFAULT 'قيد المراجعة العلمية',
-    created_at_millis BIGINT DEFAULT (EXTRACT(EPOCH FROM NOW()) * 1000)::BIGINT,
-    created_at TIMESTAMPTZ DEFAULT NOW()
-);
-
-CREATE INDEX IF NOT EXISTS idx_scholar_proposals_scholar_id ON public.scholar_proposals(scholar_id);
-
--- 3. تفعيل RLS وسياسات الأمان
-ALTER TABLE public.scholar_lectures ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.scholar_proposals ENABLE ROW LEVEL SECURITY;
-
-CREATE POLICY "Public select on scholar_lectures" ON public.scholar_lectures FOR SELECT USING (true);
-CREATE POLICY "Public insert on scholar_lectures" ON public.scholar_lectures FOR INSERT WITH CHECK (true);
-CREATE POLICY "Public update on scholar_lectures" ON public.scholar_lectures FOR UPDATE USING (true);
-CREATE POLICY "Public delete on scholar_lectures" ON public.scholar_lectures FOR DELETE USING (true);
-
-CREATE POLICY "Public select on scholar_proposals" ON public.scholar_proposals FOR SELECT USING (true);
-CREATE POLICY "Public insert on scholar_proposals" ON public.scholar_proposals FOR INSERT WITH CHECK (true);
-CREATE POLICY "Public update on scholar_proposals" ON public.scholar_proposals FOR UPDATE USING (true);
-CREATE POLICY "Public delete on scholar_proposals" ON public.scholar_proposals FOR DELETE USING (true);
-"""
-
