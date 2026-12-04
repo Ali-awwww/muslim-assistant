@@ -242,7 +242,7 @@ fun HomeScreen(
                                     ) {
                                         Icon(
                                             if (isAudioPlaying) Icons.Default.PauseCircle else Icons.Default.PlayCircle,
-                                            contentDescription = if (isAudioPlaying) "إيقاف مؤقت" else "تشغيل",
+                                            contentDescription = if (isAudioPlaying) Translator.tr("إيقاف مؤقت") else Translator.tr("تشغيل"),
                                             tint = homeAudioPlayTint,
                                             modifier = Modifier.size(28.dp)
                                         )
@@ -281,7 +281,7 @@ fun HomeScreen(
                                 )
                             }
                             Text(
-                                text = "خادم المسلم",
+                                text = Translator.tr("خادم المسلم"),
                                 color = theme.textPrimary,
                                 fontFamily = CairoFont,
                                 fontWeight = FontWeight.Bold,
@@ -298,13 +298,13 @@ fun HomeScreen(
                                 onClick = {
                                     Toast.makeText(
                                         context,
-                                        if (networkStatus == ConnectivityObserver.Status.Available) "متصل بالإنترنت" else "أنت الآن في وضع عدم الاتصال",
+                                        if (networkStatus == ConnectivityObserver.Status.Available) Translator.tr("متصل بالإنترنت") else Translator.tr("أنت الآن في وضع عدم الاتصال"),
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 },
                                 modifier = Modifier.size(48.dp)
                             ) {
-                                Icon(netIcon, contentDescription = "حالة الاتصال", tint = netColor, modifier = Modifier.size(20.dp))
+                                Icon(netIcon, contentDescription = Translator.tr("حالة الاتصال"), tint = netColor, modifier = Modifier.size(20.dp))
                             }
 
                             IconButton(
@@ -317,7 +317,7 @@ fun HomeScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.AutoAwesome,
-                                    contentDescription = "محرك الذكاء: $activeAiEngine",
+                                    contentDescription = Translator.trf("محرك الذكاء: {0}", activeAiEngine),
                                     tint = if (activeAiEngine == "Groq") theme.success else theme.primary,
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -329,7 +329,7 @@ fun HomeScreen(
                                     .size(48.dp)
                                     .testTag("home_topbar_downloads_button")
                             ) {
-                                Icon(Icons.Default.CloudDownload, contentDescription = "تحديثات التطبيق", tint = theme.accent, modifier = Modifier.size(20.dp))
+                                Icon(Icons.Default.CloudDownload, contentDescription = Translator.tr("تحديثات التطبيق"), tint = theme.accent, modifier = Modifier.size(20.dp))
                             }
 
                             IconButton(
@@ -352,7 +352,7 @@ fun HomeScreen(
                                         }
                                     }
                                 ) {
-                                    Icon(Icons.Default.NotificationsNone, contentDescription = "الإشعارات", tint = theme.textPrimary, modifier = Modifier.size(21.dp))
+                                    Icon(Icons.Default.NotificationsNone, contentDescription = Translator.tr("الإشعارات"), tint = theme.textPrimary, modifier = Modifier.size(21.dp))
                                 }
                             }
 
@@ -360,7 +360,7 @@ fun HomeScreen(
                                 onClick = onViewProfile,
                                 modifier = Modifier.size(48.dp)
                             ) {
-                                Icon(Icons.Default.AccountCircle, contentDescription = "الملف الشخصي", tint = theme.primary, modifier = Modifier.size(23.dp))
+                                Icon(Icons.Default.AccountCircle, contentDescription = Translator.tr("الملف الشخصي"), tint = theme.primary, modifier = Modifier.size(23.dp))
                             }
 
                             IconButton(
@@ -369,7 +369,7 @@ fun HomeScreen(
                                     .size(48.dp)
                                     .testTag("home_topbar_settings_button")
                             ) {
-                                Icon(Icons.Default.Settings, contentDescription = "الإعدادات", tint = theme.textSecondary, modifier = Modifier.size(20.dp))
+                                Icon(Icons.Default.Settings, contentDescription = Translator.tr("الإعدادات"), tint = theme.textSecondary, modifier = Modifier.size(20.dp))
                             }
                         }
                     }
@@ -448,24 +448,24 @@ fun HomeScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             SpatialLaunchpadCard(
-                                title = "مِشكاة الهُدى",
-                                subtitle = "المصحف والحديث",
+                                title = Translator.tr("مِشكاة الهُدى"),
+                                subtitle = Translator.tr("المصحف والحديث"),
                                 icon = Icons.Default.Mosque,
                                 accentColor = theme.accent,
                                 modifier = Modifier.weight(1f),
                                 onClick = onMishkatHub
                             )
                             SpatialLaunchpadCard(
-                                title = "الأذكار",
-                                subtitle = "حصن المسلم",
+                                title = Translator.tr("الأذكار"),
+                                subtitle = Translator.tr("حصن المسلم"),
                                 icon = Icons.Default.Favorite,
                                 accentColor = theme.success,
                                 modifier = Modifier.weight(1f),
                                 onClick = onAzkar
                             )
                             SpatialLaunchpadCard(
-                                title = "مواقيت الصلاة",
-                                subtitle = "الصلاة والقبلة",
+                                title = Translator.tr("مواقيت الصلاة"),
+                                subtitle = Translator.tr("الصلاة والقبلة"),
                                 icon = Icons.Default.Explore,
                                 accentColor = theme.primary,
                                 modifier = Modifier.weight(1f),
@@ -490,14 +490,14 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         SpatialSectorTabButton(
-                            title = "مساحة المسلم",
+                            title = Translator.tr("مساحة المسلم"),
                             icon = Icons.Default.Mosque,
                             isSelected = selectedSector == 1,
                             modifier = Modifier.weight(1f),
                             onClick = { selectedSector = 1 }
                         )
                         SpatialSectorTabButton(
-                            title = "أدوات الذكاء",
+                            title = Translator.tr("أدوات الذكاء"),
                             icon = Icons.Default.Psychology,
                             isSelected = selectedSector == 2,
                             modifier = Modifier.weight(1f),
@@ -516,45 +516,45 @@ fun HomeScreen(
                         1 -> {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 SpatialHudCard(
-                                    title = "الأذكار وحصن المسلم",
-                                    subtitle = "أذكار الصباح والمساء وعداد التسبيح وسجل الحسنات",
-                                    badge = "حصن المسلم",
+                                    title = Translator.tr("الأذكار وحصن المسلم"),
+                                    subtitle = Translator.tr("أذكار الصباح والمساء وعداد التسبيح وسجل الحسنات"),
+                                    badge = Translator.tr("حصن المسلم"),
                                     badgeColor = Color(0xFFFF2D55),
                                     icon = Icons.Default.Favorite,
                                     accentColor = Color(0xFFFF2D55),
                                     onClick = onAzkar
                                 )
                                 SpatialHudCard(
-                                    title = "مواقيت الصلاة وبوصلة القبلة",
-                                    subtitle = "حساب دقيق للمواقيت مع تنبيهات الأذان والقبلة",
-                                    badge = "المواقيت",
+                                    title = Translator.tr("مواقيت الصلاة وبوصلة القبلة"),
+                                    subtitle = Translator.tr("حساب دقيق للمواقيت مع تنبيهات الأذان والقبلة"),
+                                    badge = Translator.tr("المواقيت"),
                                     badgeColor = Color(0xFF0A84FF),
                                     icon = Icons.Default.Explore,
                                     accentColor = Color(0xFF0A84FF),
                                     onClick = onPrayerTimes
                                 )
                                 SpatialHudCard(
-                                    title = "المكتبة الإسلامية الكبرى",
-                                    subtitle = "أمهات الكتب الإسلامية والتفاسير والعلوم الشرعية",
-                                    badge = "كتب محققة",
+                                    title = Translator.tr("المكتبة الإسلامية الكبرى"),
+                                    subtitle = Translator.tr("أمهات الكتب الإسلامية والتفاسير والعلوم الشرعية"),
+                                    badge = Translator.tr("كتب محققة"),
                                     badgeColor = Color(0xFFFF9500),
                                     icon = Icons.Default.LocalLibrary,
                                     accentColor = Color(0xFFFF9500),
                                     onClick = onIslamicLibrary
                                 )
                                 SpatialHudCard(
-                                    title = "سيرة الأكابر وتراجم الأئمة",
-                                    subtitle = "تراجم موثقة لأئمة الهدى والفقهاء والمحدثين",
-                                    badge = "التراجم",
+                                    title = Translator.tr("سيرة الأكابر وتراجم الأئمة"),
+                                    subtitle = Translator.tr("تراجم موثقة لأئمة الهدى والفقهاء والمحدثين"),
+                                    badge = Translator.tr("التراجم"),
                                     badgeColor = Color(0xFF5856D6),
                                     icon = Icons.Default.School,
                                     accentColor = Color(0xFF5856D6),
                                     onClick = onScholarBiographies
                                 )
                                 SpatialHudCard(
-                                    title = "منارة المعرفة وتزكية النفس",
-                                    subtitle = "مقالات إيمانية وبناء الوعي الدعوي والتزكية",
-                                    badge = "معرفة",
+                                    title = Translator.tr("منارة المعرفة وتزكية النفس"),
+                                    subtitle = Translator.tr("مقالات إيمانية وبناء الوعي الدعوي والتزكية"),
+                                    badge = Translator.tr("معرفة"),
                                     badgeColor = Color(0xFF14B8A6),
                                     icon = Icons.Default.Lightbulb,
                                     accentColor = Color(0xFF14B8A6),
@@ -565,8 +565,8 @@ fun HomeScreen(
                         2 -> {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 SpatialHudCard(
-                                    title = "مستشار الذكاء الاصطناعي",
-                                    subtitle = "توليد سيناريوهات وأفكار إخراجية وصياغة نصوص مؤثرة",
+                                    title = Translator.tr("مستشار الذكاء الاصطناعي"),
+                                    subtitle = Translator.tr("توليد سيناريوهات وأفكار إخراجية وصياغة نصوص مؤثرة"),
                                     badge = "AI",
                                     badgeColor = theme.primary,
                                     icon = Icons.Default.Psychology,
