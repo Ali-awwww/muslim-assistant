@@ -53,8 +53,10 @@ import kotlinx.coroutines.withContext
  * 🛸 مركز التحكم السيبراني للأذونات وحماية النظام
  * Cybernetic Glassmorphism + Linear Minimalist (Spatial HUD Tech)
  *
- * يوفر لوحة قيادة فضائية متطورة لفحص الأذونات، اختبار العتاد (ميكروفون، كاميرا، إشعارات)،
+ * يوفر لوحة قيادة فضائية متطورة لفحص الأذونات، اختبار العتاد (ميكروفون، إشعارات)،
  * وضمان عمل الأذان والتنبيهات بالخلفية بدون قيود مع أعلى معايير الشفافية والخصوصية.
+ * v1.4.2 (F6 carried): «كاميرا» أُزيلت من هذه السطور — لا اختبار كاميرا
+ * في المركز بعد حذف إذن CAMERA في v1.4.1 §208.
  */
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -557,7 +559,11 @@ fun AppPermissionsHubScreen(
                             )
                         }
                         Text(
-                            text = "• الميكروفون والكاميرا لا يعملان في الخلفية مطلقاً، ولا يتم تفعيلهما إلا بضغطك المباشر داخل استوديو الإنتاج.\n" +
+                            // v1.4.2 (F6 carried): the first bullet used to promise the camera
+                            // and a "production studio" that no longer exist (CAMERA permission
+                            // and the studio were deleted in v1.4.1 §208). The mic part stays
+                            // true — the hub has a live mic test (AppPermissionsHubScreen:190).
+                            text = "• الميكروفون لا يعمل في الخلفية مطلقاً، ولا يتم تفعيله إلا بضغطك المباشر لاختباره هنا.\n" +
                                     "• كافة التلاوات والملفات الصوتية تُعالج محلياً بأعلى درجات التشفير والخصوصية.\n" +
                                     "• لا يتم جمع أي بيانات حساسة أو بيعها لأي طرف ثالث، وتطبيق خادم المسلم خالي 100% من الإعلانات التتبعية.",
                             color = TextSecondary,
@@ -646,7 +652,7 @@ private fun HudReadinessTelemetryCard(
                         fontSize = 17.sp
                     )
                     Text(
-                        text = "لضمان رفع الأذان، تشغيل الكاميرا، وميكروفون الاستوديو بأعلى دقة",
+                        text = "لضمان رفع الأذان واختبار الميكروفون بأعلى دقة",
                         color = theme.textSecondary,
                         fontFamily = NotoSansFont,
                         fontSize = 11.sp
