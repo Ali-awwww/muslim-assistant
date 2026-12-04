@@ -353,9 +353,12 @@ fun PrayerTimesScreen(
     )
 
     // مواقيت الصلاة تتغير عند تغير المدينة أو طريقة الحساب أو مذهب العصر، لا كل ثانية.
-    val prayerTimes = remember(currentCity, selectedMethod, selectedAsrFactor, timesVersion) {
+    // v1.4.2 (217): التعديلات بالدقائق في مفاتيح التذكّر — بلا ذلك بقي الجدول
+    // على الوقت غير المعدَّل بعد تغييرها من الإعدادات.
+    val prayerAdjustments = PrayerCalculationHelper.getPrayerAdjustments(context)
+    val prayerTimes = remember(currentCity, selectedMethod, selectedAsrFactor, prayerAdjustments, timesVersion) {
         val cal = Calendar.getInstance()
-        PrayerCalculationHelper.calculatePrayerTimes(cal, currentCity, selectedMethod, asrShadowFactor = selectedAsrFactor)
+        PrayerCalculationHelper.calculatePrayerTimes(cal, currentCity, selectedMethod, asrShadowFactor = selectedAsrFactor, adjustments = prayerAdjustments)
     }
 
     // Dialog & Sheet states
