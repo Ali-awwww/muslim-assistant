@@ -55,7 +55,27 @@ object QuranAudioService {
         QuranReciterInfo("akhdar", "الشيخ إبراهيم الأخضر", "Ibrahim_Akhdar_32kbps"),
         QuranReciterInfo("basfar", "الشيخ عبد الله بصفر", "Abdullah_Basfar_32kbps"),
         QuranReciterInfo("jibreel", "الشيخ محمد جبريل", "Muhammad_Jibreel_128kbps"),
-        QuranReciterInfo("parhizgar", "الشيخ شهريار برهيزكار", "Parhizgar_48kbps")
+        QuranReciterInfo("parhizgar", "الشيخ شهريار برهيزكار", "Parhizgar_48kbps"),
+        // المرحلة 3 (v1.4.2 — البند 222): 10 قراء إضافيين (14 ← 24).
+        // تنبيه عدّ: الأساس 14 لا 15 — «15» في التكليف والبحث عدّت
+        // إعلان data class نفسه مع المدخلات؛ العدّ الصحيح هنا بعدّ
+        // استدعاءات QuranReciterInfo("…") فقط (اختبار QuranReciterTest).
+        // كل مجلد تحقق منه برأس HTTP حي على EveryAyah في 2026-12-04
+        // (001001.mp3 + 002255.mp3 داخل المصحف → 200) ثم تأكيد GET
+        // جزئي (206 + audio/mpeg + ترويسة MPEG حقيقية). المجلدات التي
+        // أعادت 404 لم تُضف: العجمي (128/64kbps)، عبد الباسط مجوّد،
+        // المعيقلي 64kbps (كلتا الصيغتين)، الجوهري، القاطمي، الرفاعي،
+        // التويجري، سعود، حنيف، لحيدان.
+        QuranReciterInfo("husary_mujawwad", "الشيخ محمود خليل الحصري (مجوّد)", "Husary_Mujawwad_64kbps"),
+        QuranReciterInfo("minshawy_mujawwad", "الشيخ محمد صديق المنشاوي (مجوّد)", "Minshawy_Mujawwad_64kbps"),
+        QuranReciterInfo("ali_jaber", "الشيخ علي جابر", "Ali_Jaber_64kbps"),
+        QuranReciterInfo("yasser_dussary", "الشيخ ياسر الدوسري", "Yasser_Ad-Dussary_128kbps"),
+        QuranReciterInfo("abdul_kareem", "الشيخ محمد عبد الكريم", "Muhammad_AbdulKareem_128kbps"),
+        QuranReciterInfo("aziz_alili", "الشيخ عزيز عليلي", "Aziz_Alili_128kbps"),
+        QuranReciterInfo("fares_abbad", "الشيخ فارس عباد", "Fares_Abbad_64kbps"),
+        QuranReciterInfo("ali_suesy", "الشيخ علي حجاج السويسي", "Ali_Hajjaj_AlSuesy_128kbps"),
+        QuranReciterInfo("sahl_yassin", "الشيخ سهل ياسين", "Sahl_Yassin_128kbps"),
+        QuranReciterInfo("basfar64", "الشيخ عبد الله بصفر (64kbps)", "Abdullah_Basfar_64kbps")
     )
 
     private val client = OkHttpClient()
