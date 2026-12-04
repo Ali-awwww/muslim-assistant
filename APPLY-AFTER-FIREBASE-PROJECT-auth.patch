@@ -1,0 +1,71 @@
+# APPLY-AFTER-FIREBASE-PROJECT — Firebase Auth dependency patch (v1.4.1+)
+
+**DO NOT APPLY NOW. Apply only after a REAL Firebase project exists and a REAL
+`google-services.json` is in place (see `FIREBASE-AUTH-CHECKLIST.md`, local only),
+AND after the Crashlytics patch has been applied first (see apply order below).
+Applying this patch without `google-services.json` BREAKS the build: the
+google-services plugin requires the file at build time (confirmed from docs).**
+
+**What this patch does:** adds ONLY the `firebase-auth` dependency — the
+version-catalog entry `libs.firebase.auth` (BOM-managed, so no version entry
+is needed, exactly like `firebase-ai`) + `implementation(libs.firebase.auth)`
+next to `implementation(libs.firebase.ai)` in `app/build.gradle.kts`. It does
+NOT add the google-services plugin lines (those come with the Crashlytics
+patch — duplicating them would conflict), and it wires NO Kotlin Auth code:
+the login-path switch from Supabase Auth to Firebase Auth waits for the D1
+data-layer decision + Ali's AGENTS.md §4 amendment (blocked on Ali). Adding
+the dependency alone changes no runtime behaviour: no Auth API is called
+anywhere yet.
+
+**Apply order (enforced by the patch itself):**
+1. `git apply fix-1.4.0/APPLY-AFTER-FIREBASE-PROJECT-crashlytics.patch` first
+   (re-adds the google-services + Crashlytics plugins and the
+   `firebase-crashlytics` dependency).
+2. Then `git apply fix-1.4.1/APPLY-AFTER-FIREBASE-PROJECT-auth.patch`.
+   This patch was generated against the post-Crashlytics tree: its
+   `libs.versions.toml` context expects the UNCOMMENTED
+   `firebase-crashlytics` line, so applying it first fails at that hunk
+   (verified) — the order is not just a recommendation, the patch refuses
+   the wrong order.
+
+**How to apply:** `git apply APPLY-AFTER-FIREBASE-PROJECT-auth.patch` from the
+repo root, after v1.4.1 is merged, `app/google-services.json` (the real file
+from the Firebase console) is present, and the Crashlytics patch is applied.
+Then watch the Release workflow; it must stay green on the patched tree.
+
+**Verified:** `git apply --check` passes cleanly on the v1.4.1 tree AFTER the
+Crashlytics patch is applied, and fails without it (order enforced) —
+2026-12-04. The Crashlytics patch itself was re-checked clean against the
+same v1.4.1 tree.
+
+```diff
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 43b98b0..7a4329b 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -221,6 +221,7 @@ dependencies {
+   // (FirebaseAiService، وApp Check، وقناة FCM الاحتياطية لـ OneSignal).
+ 
+   implementation(libs.firebase.ai)
++  implementation(libs.firebase.auth)
+   implementation(libs.firebase.appcheck.debug)
+   implementation(libs.firebase.appcheck.playintegrity)
+   implementation(libs.firebase.messaging)
+diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
+index 819fc15..78fc2d5 100644
+--- a/gradle/libs.versions.toml
++++ b/gradle/libs.versions.toml
+@@ -114,6 +114,7 @@ firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.r
+ # firebase-analytics = { group = "com.google.firebase", name = "firebase-analytics" }
+ firebase-crashlytics = { group = "com.google.firebase", name = "firebase-crashlytics" }
+ firebase-ai = { group = "com.google.firebase", name = "firebase-ai" }
++firebase-auth = { group = "com.google.firebase", name = "firebase-auth" }
+ firebase-appcheck-debug = { group = "com.google.firebase", name = "firebase-appcheck-debug" }
+ firebase-appcheck-playintegrity = { group = "com.google.firebase", name = "firebase-appcheck-playintegrity" }
+ firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging" }
+```
+
+**Verification after applying:** Release workflow green on the patched tree;
+no behaviour change is expected (no Auth code is called yet). The login-path
+switch itself is a separate, later change (D1 decision + Ali's §4 amendment),
+not this patch.
