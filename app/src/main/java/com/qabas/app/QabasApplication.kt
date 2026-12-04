@@ -63,7 +63,7 @@ class QabasApplication : Application() {
                     .onFailure { recordStartupFailure("SupabaseRepository.ensureAuthenticatedSession", it) }
             }
 
-            QabasCrashGuard.markStartupStage(this@QabasApplication, "OfflineReels.init")
+            QabasCrashGuard.markStartupStage(this@QabasApplication, "UserPreferencesManager.init")
             runCatching { UserPreferencesManager.init(this@QabasApplication) }
                 .onFailure { recordStartupFailure("UserPreferencesManager.init", it) }
 
