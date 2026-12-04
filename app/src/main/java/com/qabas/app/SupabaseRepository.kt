@@ -454,60 +454,6 @@ class SupabaseRepository(
     }
 
     /**
-     * Explicitly refreshes the trusted role and updates the canonical authenticated snapshot.
-     */
-    internal suspend fun refreshAuthenticatedRole(): String = withContext(Dispatchers.IO) {
-        authProfileRefreshMutex.withLock {
-            val current = _authState.value as? AuthState.Authenticated
-                ?: return@withLock "user"
-            val capturedSession = client.auth.currentSessionOrNull()
-                ?: return@withLock current.role
-            val expectedSession = sessionFingerprint(capturedSession)
-                ?: return@withLock "user"
-            if (expectedSession.userId != current.userRow.id || !isActiveSession(expectedSession)) {
-                val revision = currentAuthStateRevision()
-                synchronized(authStateWriteLock) {
-                    val latest = _authState.value as? AuthState.Authenticated
-                    if (authStateRevision == revision && latest?.userRow?.id == current.userRow.id &&
-                        currentSessionFingerprint()?.userId != current.userRow.id
-                    ) {
-                        authStateRevision += 1L
-                        _authState.value = AuthState.Loading
-                        SupabaseServices.Auth.clearVerifiedRole()
-                    }
-                }
-                return@withLock "user"
-            }
-
-            val startingStateRevision = currentAuthStateRevision()
-            val role = trustedRoleFromAppMetadata(capturedSession.user?.appMetadata)
-            val email = capturedSession.user?.email ?: current.userRow.email
-            val updated = current.copy(
-                session = capturedSession,
-                role = role,
-                isAdmin = SupabaseServices.Auth.isAdminRole(role) || CloudServices.isOwnerAccount(email)
-            )
-            val committed = synchronized(authStateWriteLock) {
-                val latest = _authState.value as? AuthState.Authenticated
-                if (!canCommitAuthSessionResult(
-                        expected = expectedSession,
-                        active = currentSessionFingerprint(),
-                        expectedStateRevision = startingStateRevision,
-                        activeStateRevision = authStateRevision
-                    ) || latest?.userRow?.id != current.userRow.id
-                ) {
-                    return@synchronized false
-                }
-                authStateRevision += 1L
-                _authState.value = updated
-                SupabaseServices.Auth.publishVerifiedRole(role)
-                true
-            }
-            if (committed) role else "user"
-        }
-    }
-
-    /**
      * Manually triggers an explicit check of the current authentication state.
      */
     suspend fun checkAuthState(): AuthState = withContext(Dispatchers.IO) {
