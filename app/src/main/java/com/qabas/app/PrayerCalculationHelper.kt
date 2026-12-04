@@ -10,7 +10,26 @@ import java.util.TimeZone
 import kotlin.math.*
 
 /**
- * Calculation methods for prayer times
+ * Calculation methods for prayer times.
+ *
+ * v1.4.2 (217): the six original angles were verified against two
+ * independent published tables (QiblaFind methodology + Muslimtify
+ * «national standards», both agreeing cell for cell, and the adhan
+ * library METHODS.md) — MWL 18/17, Egypt 19.5/17.5, Umm al-Qura
+ * 18.5/90min, ISNA 15/15, Karachi 18/18, Dubai 18.2/18.2 — and five
+ * methods were added from the same tables:
+ * - DIYANET (Turkey, Diyanet): Fajr 18°, Isha 17°.
+ * - KUWAIT (Ministry of Awqaf, Kuwait): Fajr 18°, Isha 17.5°.
+ * - QATAR (Ministry of Awqaf, Qatar): Fajr 18°, Isha 90 min after
+ *   Maghrib (same interval pattern as Umm al-Qura).
+ * - SINGAPORE (MUIS, Singapore — also used in Malaysia/Indonesia):
+ *   Fajr 20°, Isha 18°.
+ * - MOON_SIGHTING (Moonsighting Committee Worldwide): Fajr 18°,
+ *   Isha 18°. NOTE: the Committee's published +3 min Maghrib offset
+ *   and seasonal high-latitude adjustments are NOT copied here — the
+ *   app already applies its own +2 min Maghrib buffer and its own
+ *   high-latitude fallback, so this entry is the 18°/18° angles only
+ *   (same angles as Karachi, a distinct selectable method).
  */
 enum class CalculationMethod(val displayName: String, val fajrAngle: Double, val ishaAngle: Double, val ishaIntervalMinutes: Int = 0) {
     UMM_AL_QURA("أم القرى - مكة المكرمة", 18.5, 0.0, 90),
@@ -18,7 +37,12 @@ enum class CalculationMethod(val displayName: String, val fajrAngle: Double, val
     MUSLIM_WORLD_LEAGUE("رابطة العالم الإسلامي", 18.0, 17.0),
     ISNA("أمريكا الشمالية (ISNA)", 15.0, 15.0),
     KARACHI("جامعة العلوم الإسلامية بكراتشي", 18.0, 18.0),
-    DUBAI("دبي - الأوقاف والشؤون الإسلامية", 18.2, 18.2)
+    DUBAI("دبي - الأوقاف والشؤون الإسلامية", 18.2, 18.2),
+    DIYANET("تركيا - رئاسة الشؤون الدينية (Diyanet)", 18.0, 17.0),
+    KUWAIT("الكويت - وزارة الأوقاف", 18.0, 17.5),
+    QATAR("قطر - وزارة الأوقاف", 18.0, 0.0, 90),
+    SINGAPORE("سنغافورة - المجلس الإسلامي (MUIS)", 20.0, 18.0),
+    MOON_SIGHTING("لجنة رؤية الهلال العالمية", 18.0, 18.0)
 }
 
 data class CityLocation(
@@ -41,6 +65,9 @@ data class CalculatedPrayerTimes(
     val isha: String,
     val midnight: String,
     val qiyamStart: String,
+    // v1.4.2 (216): الصلاة الحالية — يحتاجها ودجت الشاشة الرئيسية
+    // (قبل فجر اليوم: عشاء الأمس؛ بعد عشاء اليوم: العشاء).
+    val currentPrayerName: String,
     val nextPrayerName: String,
     val nextPrayerTimeFormatted: String,
     val millisUntilNextPrayer: Long,
@@ -64,8 +91,10 @@ object PrayerCalculationHelper {
         CityLocation("بغداد", "Baghdad", "العراق", 33.3152, 44.3661, 3.0, CalculationMethod.MUSLIM_WORLD_LEAGUE, "Asia/Baghdad"),
         CityLocation("أبوظبي", "Abu Dhabi", "الإمارات", 24.4539, 54.3773, 4.0, CalculationMethod.DUBAI, "Asia/Dubai"),
         CityLocation("دبي", "Dubai", "الإمارات", 25.2048, 55.2708, 4.0, CalculationMethod.DUBAI, "Asia/Dubai"),
-        CityLocation("الكويت", "Kuwait", "الكويت", 29.3759, 47.9774, 3.0, CalculationMethod.UMM_AL_QURA, "Asia/Kuwait"),
-        CityLocation("الدوحة", "Doha", "قطر", 25.2854, 51.5310, 3.0, CalculationMethod.UMM_AL_QURA, "Asia/Qatar"),
+        // v1.4.2 (217): الكويت والدوحة صارتا على طريقتي بلديهما الرسميتين
+        // بدل أم القرى — تغيير افتراضي مقصود لمن لم يختر طريقة يدوياً.
+        CityLocation("الكويت", "Kuwait", "الكويت", 29.3759, 47.9774, 3.0, CalculationMethod.KUWAIT, "Asia/Kuwait"),
+        CityLocation("الدوحة", "Doha", "قطر", 25.2854, 51.5310, 3.0, CalculationMethod.QATAR, "Asia/Qatar"),
         CityLocation("المنامة", "Manama", "البحرين", 26.2285, 50.5860, 3.0, CalculationMethod.UMM_AL_QURA, "Asia/Bahrain"),
         CityLocation("مسقط", "Muscat", "عُمان", 23.5880, 58.3829, 4.0, CalculationMethod.UMM_AL_QURA, "Asia/Muscat"),
         CityLocation("صنعاء", "Sanaa", "اليمن", 15.3694, 44.1910, 3.0, CalculationMethod.UMM_AL_QURA, "Asia/Aden"),
@@ -80,7 +109,9 @@ object PrayerCalculationHelper {
         CityLocation("الخرطوم", "Khartoum", "السودان", 15.5007, 32.5599, 2.0, CalculationMethod.MUSLIM_WORLD_LEAGUE, "Africa/Khartoum"),
         CityLocation("نواكشوط", "Nouakchott", "موريتانيا", 18.0735, -15.9582, 0.0, CalculationMethod.MUSLIM_WORLD_LEAGUE, "Africa/Nouakchott"),
         CityLocation("مقديشو", "Mogadishu", "الصومال", 2.0469, 45.3182, 3.0, CalculationMethod.MUSLIM_WORLD_LEAGUE, "Africa/Mogadishu"),
-        CityLocation("إسطنبول", "Istanbul", "تركيا", 41.0082, 28.9784, 3.0, CalculationMethod.MUSLIM_WORLD_LEAGUE, "Europe/Istanbul"),
+        // v1.4.2 (217): إسطنبول صارت على طريقة Diyanet الرسمية في تركيا
+        // بدل رابطة العالم الإسلامي — تغيير افتراضي مقصود.
+        CityLocation("إسطنبول", "Istanbul", "تركيا", 41.0082, 28.9784, 3.0, CalculationMethod.DIYANET, "Europe/Istanbul"),
         CityLocation("جاكرتا", "Jakarta", "إندونيسيا", -6.2088, 106.8456, 7.0, CalculationMethod.MUSLIM_WORLD_LEAGUE, "Asia/Jakarta"),
         CityLocation("كوالالمبور", "Kuala Lumpur", "ماليزيا", 3.1390, 101.6869, 8.0, CalculationMethod.MUSLIM_WORLD_LEAGUE, "Asia/Kuala_Lumpur"),
         CityLocation("لندن", "London", "المملكة المتحدة", 51.5074, -0.1278, 0.0, CalculationMethod.ISNA, "Europe/London"),
@@ -212,6 +243,11 @@ object PrayerCalculationHelper {
             "KARACHI" -> CalculationMethod.KARACHI
             "ISNA" -> CalculationMethod.ISNA
             "DUBAI" -> CalculationMethod.DUBAI
+            "DIYANET", "TURKEY" -> CalculationMethod.DIYANET
+            "KUWAIT" -> CalculationMethod.KUWAIT
+            "QATAR" -> CalculationMethod.QATAR
+            "SINGAPORE", "MUIS" -> CalculationMethod.SINGAPORE
+            "MOON_SIGHTING", "MOONSIGHTING", "MSC" -> CalculationMethod.MOON_SIGHTING
             else -> city.defaultMethod
         }
     }
@@ -223,6 +259,38 @@ object PrayerCalculationHelper {
             ?.trim()
             ?.uppercase(Locale.US)
         return if (key == "HANAFI") 2.0 else 1.0
+    }
+
+    /**
+     * v1.4.2 (217): تعديل كل صلاة بالدقائق (±30) — يُضاف إلى الوقت
+     * المحسوب بعد الزاوية/الفاصل وقبل العرض والأذان، فيطابق ما يراه
+     * المستخدم ما يسمعه من الأذان. يُحفظ في qabas_user_preferences
+     * فيُصدَّر مع النسخة الاحتياطية تلقائياً (تصدير الملف كاملاً).
+     * الشروق ومنتصف الليل وبداية القيام علامات فلكية مشتقة فلا تُعدَّل.
+     */
+    val PRAYER_ADJUSTMENT_KEYS = listOf("fajr", "dhuhr", "asr", "maghrib", "isha")
+    const val PRAYER_ADJUSTMENT_MIN_MINUTES = -30
+    const val PRAYER_ADJUSTMENT_MAX_MINUTES = 30
+    private const val KEY_PRAYER_ADJUST_PREFIX = "prayer_adjust_"
+
+    /** تعديلات المستخدم لكل صلاة بالدقائق (0 عند غياب القيمة)، مقيّدة ±30. */
+    fun getPrayerAdjustments(context: Context): Map<String, Int> {
+        val prefs = context.getSharedPreferences("qabas_user_preferences", Context.MODE_PRIVATE)
+        return PRAYER_ADJUSTMENT_KEYS.associateWith { key ->
+            prefs.getInt(KEY_PRAYER_ADJUST_PREFIX + key, 0)
+                .coerceIn(PRAYER_ADJUSTMENT_MIN_MINUTES, PRAYER_ADJUSTMENT_MAX_MINUTES)
+        }
+    }
+
+    /** حفظ تعديل صلاة واحدة بالدقائق (±30 — تُقيَّد القيمة الخارجة). */
+    fun setPrayerAdjustment(context: Context, prayerKey: String, minutes: Int) {
+        require(prayerKey in PRAYER_ADJUSTMENT_KEYS) { "Unknown prayer for adjustment: $prayerKey" }
+        context.getSharedPreferences("qabas_user_preferences", Context.MODE_PRIVATE).edit()
+            .putInt(
+                KEY_PRAYER_ADJUST_PREFIX + prayerKey,
+                minutes.coerceIn(PRAYER_ADJUSTMENT_MIN_MINUTES, PRAYER_ADJUSTMENT_MAX_MINUTES)
+            )
+            .apply()
     }
 
     /**
@@ -238,7 +306,8 @@ object PrayerCalculationHelper {
         val method = getSelectedCalculationMethod(context, location)
         return calculatePrayerTimes(
             calendar, location, method,
-            asrShadowFactor = getSelectedAsrShadowFactor(context)
+            asrShadowFactor = getSelectedAsrShadowFactor(context),
+            adjustments = getPrayerAdjustments(context)
         )
     }
 
@@ -481,7 +550,10 @@ object PrayerCalculationHelper {
         val longitude: Double,
         val timeZoneId: String?,
         val timeZoneOffsetHours: Double,
-        val method: CalculationMethod
+        val method: CalculationMethod,
+        // v1.4.2 (217): التعديلات جزء من المفتاح — فجر الغد المعدَّل
+        // يختلف عن غير المعدَّل، فلا يصح أن يعيد الكاش قيمة قديمة.
+        val adjustments: Map<String, Int>
     )
 
     private data class PrayerEvent(
@@ -507,7 +579,8 @@ object PrayerCalculationHelper {
     private fun tomorrowFajrFor(
         cityCalendar: Calendar,
         location: CityLocation,
-        method: CalculationMethod
+        method: CalculationMethod,
+        adjustments: Map<String, Int> = emptyMap()
     ): String {
         val key = TomorrowFajrCacheKey(
             year = cityCalendar.get(Calendar.YEAR),
@@ -517,7 +590,8 @@ object PrayerCalculationHelper {
             longitude = location.longitude,
             timeZoneId = location.timeZoneId,
             timeZoneOffsetHours = location.timeZoneOffsetHours,
-            method = method
+            method = method,
+            adjustments = adjustments
         )
         synchronized(tomorrowFajrCache) {
             tomorrowFajrCache[key]?.let { return it }
@@ -530,7 +604,8 @@ object PrayerCalculationHelper {
             tomorrowCalendar,
             location,
             method,
-            includeNextDayFajr = false
+            includeNextDayFajr = false,
+            adjustments = adjustments
         ).fajr
 
         synchronized(tomorrowFajrCache) {
@@ -548,7 +623,12 @@ object PrayerCalculationHelper {
         location: CityLocation,
         method: CalculationMethod = location.defaultMethod,
         includeNextDayFajr: Boolean = true,
-        asrShadowFactor: Double = 1.0
+        asrShadowFactor: Double = 1.0,
+        // v1.4.2 (217): تعديلات المستخدم بالدقائق لكل صلاة — تُطبَّق بعد
+        // الحساب الفلكي وقبل التنسيق وحساب الحدث التالي، فتطابق الشاشة
+        // والأذان. تُمرَّر صراحةً (لا تُقرأ من التفضيلات هنا) لأن الدالة
+        // تُستدعى أيضاً من مسارات بلا Context في الاختبار.
+        adjustments: Map<String, Int> = emptyMap()
     ): CalculatedPrayerTimes {
         val cityTimeZone = timeZoneFor(location)
         val cityCalendar = Calendar.getInstance(cityTimeZone).apply {
@@ -632,11 +712,14 @@ object PrayerCalculationHelper {
                 ?: utcNoonBase
         }
 
+        // v1.4.2 (217): تعديلات المستخدم بالدقائق — تُضاف هنا فتسري على
+        // النص المنسَّق وعلى حدث «الصلاة القادمة» والعدّاد معاً.
         val sunriseHour = localHourForUtcHour(sunriseUtcHour)
-        val fajrHour = localHourForUtcHour(fajrUtcHour)
-        val asrHour = localHourForUtcHour(asrUtcHour)
-        val maghribHour = localHourForUtcHour(maghribUtcHour)
-        val ishaHour = localHourForUtcHour(ishaUtcHour)
+        val fajrHour = localHourForUtcHour(fajrUtcHour) + (adjustments["fajr"] ?: 0) / 60.0
+        val dhuhrHour = dhuhrBase + (adjustments["dhuhr"] ?: 0) / 60.0
+        val asrHour = localHourForUtcHour(asrUtcHour) + (adjustments["asr"] ?: 0) / 60.0
+        val maghribHour = localHourForUtcHour(maghribUtcHour) + (adjustments["maghrib"] ?: 0) / 60.0
+        val ishaHour = localHourForUtcHour(ishaUtcHour) + (adjustments["isha"] ?: 0) / 60.0
 
         // Night calculations use elapsed UTC duration, then convert the midpoint and last-third instant to local clock time.
         val sunsetUtcMillis = utcDayStartMillis + (sunsetUtcHour * 3_600_000.0).roundToLong()
@@ -647,7 +730,7 @@ object PrayerCalculationHelper {
 
         val fajrStr = formatHourMinutes(fajrHour)
         val sunriseStr = formatHourMinutes(sunriseHour)
-        val dhuhrStr = formatHourMinutes(dhuhrBase)
+        val dhuhrStr = formatHourMinutes(dhuhrHour)
         val asrStr = formatHourMinutes(asrHour)
         val maghribStr = formatHourMinutes(maghribHour)
         val ishaStr = formatHourMinutes(ishaHour)
@@ -665,7 +748,7 @@ object PrayerCalculationHelper {
         val prayerSchedule = listOf(
             Triple("الفجر", fajrHour, fajrStr),
             Triple("الشروق", sunriseHour, sunriseStr),
-            Triple("الظهر", dhuhrBase, dhuhrStr),
+            Triple("الظهر", dhuhrHour, dhuhrStr),
             Triple("العصر", asrHour, asrStr),
             Triple("المغرب", maghribHour, maghribStr),
             Triple("العشاء", ishaHour, ishaStr)
@@ -675,7 +758,7 @@ object PrayerCalculationHelper {
 
         val nextIndex = prayerSchedule.indexOfFirst { it.millis > nowMillis }
         val tomorrowFajrTime = if (nextIndex < 0 && includeNextDayFajr) {
-            tomorrowFajrFor(cityCalendar, location, method)
+            tomorrowFajrFor(cityCalendar, location, method, adjustments)
         } else {
             fajrStr
         }
@@ -687,6 +770,11 @@ object PrayerCalculationHelper {
             localEventMillis(dayStart, fajrHour, extraDayOffset = 1)
         }
         val nextName = if (nextIndex >= 0) prayerSchedule[nextIndex].name else "الفجر"
+        val currentName = when {
+            nextIndex > 0 -> prayerSchedule[nextIndex - 1].name
+            nextIndex == 0 -> "العشاء"
+            else -> prayerSchedule.last().name
+        }
         val nextTimeStr = if (nextIndex >= 0) prayerSchedule[nextIndex].formattedTime else tomorrowFajrTime
         val previousEventMillis = when {
             nextIndex > 0 -> prayerSchedule[nextIndex - 1].millis
@@ -711,6 +799,7 @@ object PrayerCalculationHelper {
             isha = ishaStr,
             midnight = midnightStr,
             qiyamStart = qiyamStr,
+            currentPrayerName = currentName,
             nextPrayerName = nextName,
             nextPrayerTimeFormatted = nextTimeStr,
             millisUntilNextPrayer = millisUntilNext,
