@@ -1029,9 +1029,6 @@ object SupabaseServices {
             _verifiedRole.value = "user"
         }
 
-        suspend fun refreshVerifiedRole(): String =
-            SupabaseRepository.getInstance().refreshAuthenticatedRole()
-
         suspend fun isAuthAdmin(): Boolean = runCatching {
             // "special" is an account category, not an authorization role for admin APIs.
             isDeveloperRole(getUserRoleFromMetadata())
