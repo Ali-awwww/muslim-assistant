@@ -9,7 +9,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Refresh
@@ -76,7 +75,6 @@ fun DataLoadingScreen(
     val steps = remember {
         listOf(
             LoadStep("تهيئة الخدمات المحلية والنظام", "المشغّل، الأنماط، وإعدادات الحساب", Icons.Default.Settings),
-            LoadStep("مزامنة السحابة والتحقق الأمني", "التحقق من حالة الجلسة عبر Supabase", Icons.Default.CloudDownload),
             LoadStep("تحميل المحتوى الإسلامي", "تجهيز المصحف والأذكار والمكتبة", Icons.Default.MenuBook)
         )
     }
@@ -115,26 +113,7 @@ fun DataLoadingScreen(
         statusText = steps[1].title
         try {
             withContext(Dispatchers.IO) {
-                CloudServices.tryInitFromSavedConfig(appContext)
-                if (SupabaseServices.isSupabaseAvailable) {
-                    CloudServices.syncAdminClaim(appContext)
-                    SupabaseServices.Auth.refreshVerifiedRole()
-                }
-            }
-            overallProgress = 0.78f
-        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
-            Log.e("DataLoading", "Cloud init failed: ${e.message}")
-            loadError = loadError ?: "تعذر مزامنة الخدمات السحابية. تحقق من الاتصال وحاول مرة أخرى."
-        }
-
-        currentStep = 2
-        statusText = steps[2].title
-        try {
-            withContext(Dispatchers.IO) {
                 onLoadProjects()
-                if (SupabaseServices.isSupabaseAvailable) {
-                    SupabaseServices.Database.ping()
-                }
             }
             overallProgress = 0.98f
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
