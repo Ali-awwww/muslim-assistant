@@ -102,13 +102,13 @@ object RealGeminiService {
             if (promptTokens + completionTokens > 0) {
                 val total = usage?.optInt("totalTokenCount", 0)?.takeIf { it > 0 }
                     ?: (promptTokens + completionTokens)
-                VibeCostTracker.record(
+                GeminiCostTracker.record(
                     ctx, "gemini", "gemini-2.5-flash",
                     RealAgentResponse(responseText, total, promptTokens, completionTokens),
                     mission
                 )
             } else {
-                VibeCostTracker.recordEstimated(ctx, "gemini", "gemini-2.5-flash", prompt, responseText, mission)
+                GeminiCostTracker.recordEstimated(ctx, "gemini", "gemini-2.5-flash", prompt, responseText, mission)
             }
         }
     }
@@ -116,7 +116,7 @@ object RealGeminiService {
     internal fun recordFirebaseEstimated(prompt: String, responseText: String, mission: String?) {
         if (responseText.isBlank()) return
         runCatching {
-            VibeCostTracker.recordEstimated(
+            GeminiCostTracker.recordEstimated(
                 AppServices.appContext, "gemini", "gemini-3.8-flash", prompt, responseText, mission
             )
         }
@@ -827,36 +827,13 @@ object RealMediaLibraryService {
         
         return@withContext NetworkUtils.safeApiCall(
             context = AppServices.appContext,
-            fallback = { 
-                if (type == "audio") {
-                    ContentFilterService.getFallbackAudio(ContentFilterService.filterAudioQuery(cleanQuery))
-                } else {
-                    val fallbackBroll = BRollEngine.matchBRoll(cleanQuery)
-                    if (type == "video") fallbackBroll.videoUrl else fallbackBroll.thumbnailUrl
-                }
+            fallback = {
+                val fallbackBroll = BRollEngine.matchBRoll(cleanQuery)
+                if (type == "video") fallbackBroll.videoUrl else fallbackBroll.thumbnailUrl
             }
         ) {
             val pixabayKey = KeyVault.pixabay
 
-            if (type == "audio") {
-                val audioQuery = ContentFilterService.filterAudioQuery(cleanQuery)
-                if (pixabayKey.isNotEmpty() && pixabayKey != "YOUR_PIXABAY_API_KEY") {
-                    val url = "https://pixabay.com/api/audio/?key=$pixabayKey&q=$audioQuery"
-                    val request = Request.Builder().url(url).build()
-                    val response = client.newCall(request).execute()
-                    if (response.isSuccessful) {
-                        val responseJson = org.json.JSONObject(response.body?.string() ?: "")
-                        val hits = responseJson.optJSONArray("hits")
-                        if (hits != null && hits.length() > 0) {
-                            val audioUrl = hits.getJSONObject(0).optString("url")
-                            if (audioUrl.isNotBlank()) return@safeApiCall audioUrl
-                        }
-                    }
-                }
-                return@safeApiCall ContentFilterService.getFallbackAudio(audioQuery)
-            }
-            
-    
             // 1. Try Pixabay API
             if (pixabayKey.isNotEmpty() && pixabayKey != "YOUR_PIXABAY_API_KEY") {
                 val searchQueries = listOf(visualKeywords, cleanQuery)
@@ -1033,13 +1010,13 @@ object RealGroqService {
                         if (promptTokens + completionTokens > 0) {
                             val total = usage?.optInt("total_tokens", 0)?.takeIf { it > 0 }
                                 ?: (promptTokens + completionTokens)
-                            VibeCostTracker.record(
+                            GeminiCostTracker.record(
                                 AppServices.appContext, "groq", modelName,
                                 RealAgentResponse(content, total, promptTokens, completionTokens),
                                 null
                             )
                         } else {
-                            VibeCostTracker.recordEstimated(
+                            GeminiCostTracker.recordEstimated(
                                 AppServices.appContext, "groq", modelName, prompt, content, null
                             )
                         }
