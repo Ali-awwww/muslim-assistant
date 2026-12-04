@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ودجت مواقيت الصلاة (216): خلفية داكنة شبه شفافة تقرأ على أي خلفية شاشة رئيسية.
+     RemoteViews لا تدعم خطوط التطبيق المخصصة — خط النظام فقط. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/prayer_widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#CC1B1B2F"
+    android:gravity="center_vertical"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <TextView
+        android:id="@+id/prayer_widget_city"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="مكة المكرمة"
+        android:textColor="#BFFFFFFF"
+        android:textSize="13sp" />
+
+    <TextView
+        android:id="@+id/prayer_widget_current"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="الحالية: الظهر"
+        android:textColor="#FFFFFFFF"
+        android:textSize="14sp" />
+
+    <TextView
+        android:id="@+id/prayer_widget_next"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="القادمة: العصر 03:30 م"
+        android:textColor="#FFFFFFFF"
+        android:textSize="16sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/prayer_widget_countdown"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:maxLines="1"
+        android:text="02:14:33"
+        android:textColor="#FFD54F"
+        android:textSize="22sp"
+        android:textStyle="bold" />
+
+</LinearLayout>
