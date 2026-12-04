@@ -602,13 +602,13 @@ class QabasBrainViewModel(
                     if (promptTokens + completionTokens > 0) {
                         val total = usage?.optInt("totalTokenCount", 0)?.takeIf { it > 0 }
                             ?: (promptTokens + completionTokens)
-                        VibeCostTracker.record(
+                        GeminiCostTracker.record(
                             context, "gemini", "gemini-2.5-flash",
                             RealAgentResponse(rawText, total, promptTokens, completionTokens),
                             "قرار إخراجي"
                         )
                     } else {
-                        VibeCostTracker.recordEstimated(context, "gemini", "gemini-2.5-flash", prompt, rawText, "قرار إخراجي")
+                        GeminiCostTracker.recordEstimated(context, "gemini", "gemini-2.5-flash", prompt, rawText, "قرار إخراجي")
                     }
                 }
                 val cleanJson = rawText.replace("```json", "").replace("```", "").trim()
