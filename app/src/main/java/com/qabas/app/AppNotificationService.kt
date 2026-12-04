@@ -81,7 +81,7 @@ object AppNotificationService {
     suspend fun triggerDailyHadithNow(context: Context, force: Boolean = false): String {
         val calendar = Calendar.getInstance()
         val dayOfYear = calendar.get(Calendar.DAY_OF_YEAR)
-
+        
         // الحديث من المخزن المحلي الموثّق مع احتياطي مضمّن — لا «سحابة»
         // ولا قائمة احتياطية مولّدة: إن لم يوجد مصدر موثّق لا يُرسَل
         // حديث أبداً بدل اختلاق نص منسوب للنبي ﷺ (القائمة المحذوفة
