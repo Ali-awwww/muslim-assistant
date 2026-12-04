@@ -219,12 +219,12 @@ fun LoginScreen(
                                 .size(8.dp)
                                 .clip(CircleShape)
                                 .background(
-                                    if (SupabaseServices.isSupabaseAvailable) theme.success else theme.warning
+                                    theme.warning
                                 )
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = if (SupabaseServices.isSupabaseAvailable) "متصل بالسحابة (Supabase)" else "وضع التخزين المحلي المؤقت",
+                            text = "وضع التخزين المحلي المؤقت",
                             color = theme.textPrimary,
                             fontFamily = CairoFont,
                             fontWeight = FontWeight.SemiBold,
@@ -450,7 +450,6 @@ fun LoginScreen(
                                     apply()
                                 }
 
-                                CloudServices.syncAdminClaim(context)
                                 // Batch 6 Priority 3: record the real email
                                 // confirmation state (gates cloud sync) and, if
                                 // this user arrived as a guest, migrate their
@@ -599,7 +598,7 @@ fun LoginScreen(
                         label = { Text("البريد الإلكتروني / رقم الحساب / المعرّف", fontFamily = CairoFont, fontSize = 12.sp) },
                         placeholder = {
                             Text(
-                                "user@gmail.com أو 000001 أو USR-8291",
+                                "example@example.com أو 000001 أو USR-8291",
                                 color = theme.textSecondary.copy(alpha = 0.7f),
                                 fontSize = 12.sp,
                                 fontFamily = NotoSansFont
