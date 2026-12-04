@@ -24,11 +24,18 @@ android {
     // قناة التحديث: CI يحقن versionCode/versionName تلقائياً لكل بناء عبر -PappVersionCode
     // و -PappVersionName، فتتزايد الأكواد والإصدارات مع كل دفع ناجح (أساس دلتا xdelta).
     versionCode = (project.findProperty("appVersionCode") as? String)?.toIntOrNull() ?: 105
-    versionName = (project.findProperty("appVersionName") as? String)?.takeIf { it.isNotBlank() } ?: "1.4.0"
+    versionName = (project.findProperty("appVersionName") as? String)?.takeIf { it.isNotBlank() } ?: "1.4.1"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     ndk {
       // Build the native xdelta engine for the ABIs required by the APK verification workflow.
-      abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+      // v1.4.1 (F9): arm64-v8a + armeabi-v7a فقط — أُزيل x86_64: لا هاتف
+      // حقيقي يحتاجه (جهاز علي Infinix HOT 50 هو arm64)، وكان يحمل
+      // ~37.8MB من .so في APK الإصدار v1.4.0 (ffmpeg وحده ~36.3MB)
+      // بلا أي مستعمل. خطوة «Verify xdelta JNI is packaged» في سير العمل
+      // حُدّثت بالمجموعة نفسها. ملاحظة: UpdateManager.preferredAbi ما
+      // زال يذكر x86_64 كفرع أخير — ميت عملياً (جهاز x86_64 لا يستطيع
+      // تثبيت حزمة بلا .so مطابقة) ولم يُمسّ.
+      abiFilters += listOf("arm64-v8a", "armeabi-v7a")
     }
 
     // Safe secret resolution for GitHub OAuth keys
@@ -203,7 +210,8 @@ dependencies {
   implementation(libs.androidx.browser)
   implementation(libs.androidx.media3.exoplayer)
   implementation(libs.androidx.media3.ui)
-  implementation(libs.lottie.compose)
+  // v1.4.1 (201): حُذف lottie-compose — مستورده الوحيد QabasLottieAnimations.kt
+  // ملف ميت بلا منادين (حُذف في 207)؛ وحُذف إدخاله من الكتالوج أيضاً.
   implementation(libs.coil.compose)
   implementation(libs.converter.moshi)
   implementation(platform(libs.firebase.bom))
@@ -236,14 +244,17 @@ dependencies {
   implementation(libs.retrofit)
   implementation(libs.ffmpeg.kit.full)
   implementation(libs.smart.exception.java)
-  // Play In-App Update — تحديث سلس بلا "مصادر غير معروفة" (يتطلب نشر التطبيق على Google Play)
-  implementation(libs.play.app.update)
+  // v1.4.1 (201): حُذف Play In-App Update — صفر استخدام لـAppUpdateManager؛
+  // التحديثات تتم عبر GitHub + xdelta (UpdateManager)؛ وحُذف إدخاله من الكتالوج أيضاً.
   // implementation(libs.opencv) // Unused / removed to reduce APK size by >130MB and enable smooth emulator preview
-  implementation(libs.androidx.camera.camera2)
-  implementation(libs.androidx.camera.lifecycle)
-  implementation(libs.androidx.camera.view)
-  implementation(libs.androidx.camera.core)
-  implementation(libs.androidx.camera.video)
+  // v1.4.1 (F9 + 208): حُذفت تبعيات CameraX الخمس — صفر إشارة إلى androidx.camera
+  // أو CameraX أو ProcessCameraProvider أو ImageCapture في كل شجرة Kotlin
+  // (أُعيد التحقق في v1.4.1؛ كانت مثبتة في v1.4.0 رغم عدم الاستخدام).
+  // وحُذف إذن CAMERA و<uses-feature android.hardware.camera> من AndroidManifest:
+  // مسار الالتقاط الوحيد (TakePicture في MainActivity) كان ميتاً — حوار الاختيار
+  // «التقاط بالكاميرا» لا يُفتح أبداً (showCameraChooser لا يُضبط true في أي مكان)،
+  // وبطاقة الكاميرا في مركز الأذونات كانت تعد بتصوير لمحرر فيديو محذوف. أُزيل
+  // الحوار والـlaunchers والبطاقة مع الإذن، وحُذفت إدخالات camera من الكتالوج أيضاً.
   // implementation(libs.onnx.runtime.android) // Unused / removed to reduce APK size by >70MB
   implementation(platform(libs.supabase.bom))
   implementation(libs.supabase.postgrest)
