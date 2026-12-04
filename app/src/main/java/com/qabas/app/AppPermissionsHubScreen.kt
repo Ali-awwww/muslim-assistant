@@ -73,9 +73,6 @@ fun AppPermissionsHubScreen(
     var isMicGranted by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
     }
-    var isCameraGranted by remember {
-        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
-    }
     var isNotificationGranted by remember {
         mutableStateOf(BackgroundPermissionManager.areNotificationsEnabled(context))
     }
@@ -90,7 +87,6 @@ fun AppPermissionsHubScreen(
         isNotificationGranted = BackgroundPermissionManager.areNotificationsEnabled(context)
         canFullScreen = BackgroundPermissionManager.canUseFullScreenIntent(context)
         isMicGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        isCameraGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
     }
 
     // Auto-refresh when returning from Android System Settings
@@ -115,9 +111,6 @@ fun AppPermissionsHubScreen(
     val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         refreshAllPermissionStates()
     }
-    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        refreshAllPermissionStates()
-    }
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         refreshAllPermissionStates()
     }
@@ -135,8 +128,8 @@ fun AppPermissionsHubScreen(
     }
 
     // Calculate system readiness score
-    val totalCount = 6
-    val grantedCount = listOf(isBatteryIgnored, canExactAlarm, isNotificationGranted, isMicGranted, isCameraGranted, canFullScreen).count { it }
+    val totalCount = 5
+    val grantedCount = listOf(isBatteryIgnored, canExactAlarm, isNotificationGranted, isMicGranted, canFullScreen).count { it }
     val readinessPercentage = (grantedCount * 100) / totalCount
 
     // Pulsing cybernetic animation for the radar HUD
@@ -313,7 +306,6 @@ fun AppPermissionsHubScreen(
                             missingRuntime.add(Manifest.permission.POST_NOTIFICATIONS)
                         }
                         if (!isMicGranted) missingRuntime.add(Manifest.permission.RECORD_AUDIO)
-                        if (!isCameraGranted) missingRuntime.add(Manifest.permission.CAMERA)
 
                         if (missingRuntime.isNotEmpty()) {
                             // (ق64) المرفوض نهائياً لا يُطلق عليه المنادِي
@@ -351,13 +343,12 @@ fun AppPermissionsHubScreen(
                             "المنبهات الدقيقة" to BackgroundPermissionManager.canScheduleExactAlarms(context),
                             "الإشعارات" to BackgroundPermissionManager.areNotificationsEnabled(context),
                             "العرض بملء الشاشة" to BackgroundPermissionManager.canUseFullScreenIntent(context),
-                            "الميكروفون" to (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED),
-                            "الكاميرا" to (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
+                            "الميكروفون" to (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
                         )
                         val enabledCount = currentPermissions.count { it.second }
                         val missingPermissions = currentPermissions.filterNot { it.second }.joinToString("، ") { it.first }
                         val resultMessage = if (missingPermissions.isEmpty()) {
-                            "تم تحديث الفحص: جميع الأذونات الستة المطلوبة مفعّلة."
+                            "تم تحديث الفحص: جميع الأذونات الخمسة المطلوبة مفعّلة."
                         } else {
                             "نتيجة الفحص: $enabledCount من ${currentPermissions.size} أذونات مفعّلة. غير مفعّل: $missingPermissions."
                         }
@@ -415,27 +406,7 @@ fun AppPermissionsHubScreen(
                     }
                 )
 
-                // 2. الكاميرا واستوديو الفيديو
-                CyberPermissionCard(
-                    title = "الكاميرا والتصوير السينمائي",
-                    code = "CAMERA • 1080p/4K HDR",
-                    subsystem = "استوديو الفيديو وصناعة المحتوى",
-                    desc = "يتيح تصوير المشاهد الحية والقصص وإضافتها مباشرة لمحرر الفيديو والذكاء الاصطناعي.",
-                    impact = "بدونه يقتصر استيراد المشاهد على مكتبة الوسائط فقط.",
-                    icon = Icons.Default.CameraAlt,
-                    isGranted = isCameraGranted,
-                    accentColor = PresetAccent,
-                    actionLabel = if (isCameraGranted) "مفعل وجاهز ✓" else "منح الإذن ⚡",
-                    onAction = {
-                        if (!isCameraGranted) {
-                            requestPermissionOrSettings(Manifest.permission.CAMERA) { cameraLauncher.launch(it) }
-                        } else {
-                            Toast.makeText(context, "الكاميرا جاهزة للعمل في استوديو الفيديو 📷", Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                )
-
-                // 3. الإشعارات الذكية والمنارة
+                // 2. الإشعارات الذكية والمنارة
                 CyberPermissionCard(
                     title = "الإشعارات والتنبيهات الروحانية",
                     code = "POST_NOTIFICATIONS • PUSH BEACON",
@@ -464,7 +435,7 @@ fun AppPermissionsHubScreen(
                     }
                 )
 
-                // 4. المنبهات الدقيقة والأذان في وقته
+                // 3. المنبهات الدقيقة والأذان في وقته
                 CyberPermissionCard(
                     title = "المنبهات الدقيقة لمواقيت الصلاة",
                     code = "SCHEDULE_EXACT_ALARM • TEMPORAL SENTINEL",
@@ -484,7 +455,7 @@ fun AppPermissionsHubScreen(
                     }
                 )
 
-                // 4.5. إذن الأذان بملء الشاشة (Android 14+)
+                // 3.5. إذن الأذان بملء الشاشة (Android 14+)
                 if (Build.VERSION.SDK_INT >= 34) {
                     CyberPermissionCard(
                         title = "الأذان بملء الشاشة",
@@ -502,7 +473,7 @@ fun AppPermissionsHubScreen(
                     )
                 }
 
-                // 5. استثناء توفير البطارية (خلفية دون قيود)
+                // 4. استثناء توفير البطارية (خلفية دون قيود)
                 CyberPermissionCard(
                     title = "درع حماية العمل بالخلفية (استثناء البطارية)",
                     code = "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS • ZERO-THROTTLE",
@@ -518,7 +489,7 @@ fun AppPermissionsHubScreen(
                     }
                 )
 
-                // 6. التشغيل التلقائي لمصنعي الأجهزة (Xiaomi / Samsung / Huawei / Oppo)
+                // 5. التشغيل التلقائي لمصنعي الأجهزة (Xiaomi / Samsung / Huawei / Oppo)
                 Surface(
                     color = CardSurface.copy(alpha = 0.85f),
                     shape = RoundedCornerShape(16.dp),
