@@ -70,10 +70,13 @@ object PrayerAlarmManager {
         val now = Calendar.getInstance(cityTimeZone)
         val calculationMethod = PrayerCalculationHelper.getSelectedCalculationMethod(context, city)
         val asrShadowFactor = PrayerCalculationHelper.getSelectedAsrShadowFactor(context)
-        val todayTimes = PrayerCalculationHelper.calculatePrayerTimes(now, city, calculationMethod, asrShadowFactor = asrShadowFactor)
+        // v1.4.2 (217): الأذان يتبع تعديلات المستخدم بالدقائق — بلا تمريرها
+        // هنا لكان الأذان على الوقت غير المعدَّل بينما الشاشة تعرض المعدَّل.
+        val adjustments = PrayerCalculationHelper.getPrayerAdjustments(context)
+        val todayTimes = PrayerCalculationHelper.calculatePrayerTimes(now, city, calculationMethod, asrShadowFactor = asrShadowFactor, adjustments = adjustments)
 
         val tomorrowCal = (now.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }
-        val tomorrowTimes = PrayerCalculationHelper.calculatePrayerTimes(tomorrowCal, city, calculationMethod, asrShadowFactor = asrShadowFactor)
+        val tomorrowTimes = PrayerCalculationHelper.calculatePrayerTimes(tomorrowCal, city, calculationMethod, asrShadowFactor = asrShadowFactor, adjustments = adjustments)
 
         // جدول كل الصلوات — التحقق من تمكين كل صلاة يتم داخل scheduleSinglePrayer
         // (مصدر الحقيقة الوحيد: qabas_prayer_prefs / notify_<key>) مع إلغاء المنبه المعطّل.
