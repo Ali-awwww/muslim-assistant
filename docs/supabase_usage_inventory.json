@@ -338,7 +338,7 @@
       ]
     },
     "projects": {
-      "file_count": 17,
+      "file_count": 16,
       "files": [
         {
           "file": "app/src/main/java/com/qabas/app/AiEditorSection.kt",
@@ -347,10 +347,6 @@
         {
           "file": "app/src/main/java/com/qabas/app/AppNavigation.kt",
           "occurrences": 13
-        },
-        {
-          "file": "app/src/main/java/com/qabas/app/AutoSeriesGeneratorEngine.kt",
-          "occurrences": 1
         },
         {
           "file": "app/src/main/java/com/qabas/app/Database.kt",
@@ -476,7 +472,7 @@
       ]
     },
     "reels": {
-      "file_count": 31,
+      "file_count": 30,
       "files": [
         {
           "file": "app/src/main/java/com/qabas/app/AdvancedEditScreen.kt",
@@ -489,10 +485,6 @@
         {
           "file": "app/src/main/java/com/qabas/app/AppSoundManager.kt",
           "occurrences": 1
-        },
-        {
-          "file": "app/src/main/java/com/qabas/app/AutoSeriesGeneratorEngine.kt",
-          "occurrences": 2
         },
         {
           "file": "app/src/main/java/com/qabas/app/AutoThumbnailGeneratorEngine.kt",
@@ -1150,7 +1142,7 @@
       ]
     },
     "reels": {
-      "file_count": 31,
+      "file_count": 30,
       "files": [
         {
           "file": "app/src/main/java/com/qabas/app/AdvancedEditScreen.kt",
@@ -1163,10 +1155,6 @@
         {
           "file": "app/src/main/java/com/qabas/app/AppSoundManager.kt",
           "occurrences": 1
-        },
-        {
-          "file": "app/src/main/java/com/qabas/app/AutoSeriesGeneratorEngine.kt",
-          "occurrences": 2
         },
         {
           "file": "app/src/main/java/com/qabas/app/AutoThumbnailGeneratorEngine.kt",
