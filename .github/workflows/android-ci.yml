@@ -48,11 +48,19 @@ jobs:
           java-version: "17"
 
       - name: Setup Gradle (Cache & Build Setup)
-        uses: gradle/actions/setup-gradle@v4
+        # v1.4.1 (F7): v4 → v5 — v4 يعمل على Node 20 المهمل (action.yml:
+        # runs.using node20) فكان مصدر تحذير إهمال Node.js 20؛ v5 يعمل
+        # على node24 (تحقّق من action.yml في v5). بقية الإجراءات في هذا
+        # الملف تعمل على node24 أصلاً (checkout@v7 وsetup-java@v6.3.0
+        # وcache@v6 وupload-artifact@v7).
+        uses: gradle/actions/setup-gradle@v5
         with:
           # Untrusted pull-request builds must not be able to poison caches used by trusted builds.
           cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' }}
-          gradle-home-cache-cleanup: true
+          # v1.4.1 (F7): gradle-home-cache-cleanup مهمل في v5 (رسالة إهمال
+          # في action.yml: حلّ محله cache-cleanup)؛ 'on-success' هو
+          # الافتراضي في v5 ويطابق سلوك true السابق — تنظيف عند نجاح البناء.
+          cache-cleanup: 'on-success'
 
       - name: Cache Robolectric android-all artifacts
         uses: actions/cache@v6
@@ -411,7 +419,10 @@ jobs:
           import zipfile
 
           apk = sys.argv[1]
-          expected_abis = {"arm64-v8a", "armeabi-v7a", "x86_64"}
+          # v1.4.1 (F9): x86_64 أُزيل من abiFilters في app/build.gradle.kts
+          # (لا هواتف حقيقية تحتاجه) — فالمجموعة المتوقعة هنا arm64-v8a
+          # وarmeabi-v7a فقط؛ إبقاء x86_64 هنا كان سيفشل هذه الخطوة.
+          expected_abis = {"arm64-v8a", "armeabi-v7a"}
           with zipfile.ZipFile(apk) as archive:
               entries = set(archive.namelist())
           packaged = {
