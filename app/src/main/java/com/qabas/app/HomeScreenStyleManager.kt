@@ -17,16 +17,16 @@ enum class HomeScreenStyle(
 ) {
     SPATIAL_CYBER_HUD(
         id = "spatial_cyber_hud",
-        title = "الواجهة الذكية الحديثة (Apple Spatial Layout)",
-        subtitle = "بطاقات ذكية متجاوبة بنمط iOS مع الوصول السريع للأدوات والقطاعات",
-        badge = "النمط الحديث",
+        title = Translator.tr("الواجهة الذكية الحديثة (Apple Spatial Layout)"),
+        subtitle = Translator.tr("بطاقات ذكية متجاوبة بنمط iOS مع الوصول السريع للأدوات والقطاعات"),
+        badge = Translator.tr("النمط الحديث"),
         iconEmoji = "✨"
     ),
     CLASSIC_STUDIO(
         id = "classic_studio",
-        title = "النمط الكلاسيكي للاستوديو (Apple List Layout)",
-        subtitle = "عرض منظم على شكل أقسام متتابعة ومحاور أفقية نظيفة",
-        badge = "النمط الكلاسيكي",
+        title = Translator.tr("النمط الكلاسيكي للاستوديو (Apple List Layout)"),
+        subtitle = Translator.tr("عرض منظم على شكل أقسام متتابعة ومحاور أفقية نظيفة"),
+        badge = Translator.tr("النمط الكلاسيكي"),
         iconEmoji = "🎬"
     );
 
