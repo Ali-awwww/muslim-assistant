@@ -49,13 +49,22 @@ object ServiceAvailabilityRegistry {
         return false
     }
 
+    // v1.4.2 (F1): getAllServiceStatuses() currently has ZERO callers in main
+    // (only hasAnyAiAssistantEngine is used, from KnowledgeHubScreen.kt:83),
+    // so no badge renders from it today — but its Supabase modeLabel said
+    // "متصل" from isSupabaseReady() = SupabaseConfig.isConfigured, a LOCAL
+    // format check that never tests reachability, for the DELETED project.
+    // Fixed the same way as the visible badges: the label now says the config
+    // is present locally WITHOUT claiming a connection. If this list is ever
+    // rendered, the Supabase row needs a real reachability probe (e.g. the
+    // live Database.ping()) before it may say "متصل" again.
     fun getAllServiceStatuses(context: Context): List<ServiceStatus> {
         return listOf(
             ServiceStatus(
                 id = "supabase",
                 displayName = "السحابة والمزامنة (Supabase)",
                 isAvailable = isSupabaseReady(),
-                modeLabel = if (isSupabaseReady()) "متصل" else "يتطلب إعداد",
+                modeLabel = if (isSupabaseReady()) "مُهيأ محلياً — بلا تحقق من الاتصال" else "يتطلب إعداد",
                 missingReason = "مفاتيح SUPABASE_URL و SUPABASE_ANON_KEY غير مضافة."
             ),
             ServiceStatus(
