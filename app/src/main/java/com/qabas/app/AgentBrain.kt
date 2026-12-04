@@ -116,7 +116,7 @@ object UniversalKeyBrain {
     ): Result<RealAgentResponse> = withContext(Dispatchers.IO) {
         // (12.14) فحص حد التكلفة قبل أي استدعاء مدفوع.
         if (context != null) {
-            val limitMessage = VibeCostTracker.checkLimit(context)
+            val limitMessage = GeminiCostTracker.checkLimit(context)
             if (limitMessage != null) {
                 return@withContext Result.failure(Exception(limitMessage))
             }
@@ -130,7 +130,7 @@ object UniversalKeyBrain {
                     // «غير مقاسة» للتكلفة (tokensEstimated = true).
                     val response = RealAgentResponse(responseText, 500, 250, 250, tokensEstimated = true)
                     if (context != null) {
-                        VibeCostTracker.record(context, provider.id, "gemini-3.8-flash", response, missionTitle)
+                        GeminiCostTracker.record(context, provider.id, "gemini-3.8-flash", response, missionTitle)
                     }
                     return@withContext Result.success(response)
                 }
@@ -173,7 +173,7 @@ object UniversalKeyBrain {
                 if (context != null) {
                     res.getOrNull()?.let { response ->
                         val effectiveModel = model?.takeIf { it.isNotBlank() } ?: provider.defaultModel
-                        VibeCostTracker.record(context, provider.id, effectiveModel, response, missionTitle)
+                        GeminiCostTracker.record(context, provider.id, effectiveModel, response, missionTitle)
                     }
                 }
                 return@withContext res
