@@ -711,6 +711,36 @@ fun AboutUsAndVersionScreen(
                             }
                         }
 
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        // v1.4.2 (البند 221): «بلا إعلانات، موقعك لا يغادر
+                        // جهازك» — ادعاء موثّق لا شعار: صفر SDK إعلاني في
+                        // build.gradle.kts / الكتالوغ / الكود (لا AdMob ولا
+                        // غيره)، والموقع يُستخدم محلياً فقط للمواقيت والقبلة
+                        // (PrayerLocationProvider: «تُعالج الإحداثيات وتُحفظ
+                        // محلياً؛ لا تُرفع») ولا أثر لإحداثيات في أي طلب شبكة.
+                        Surface(
+                            color = theme.background.copy(alpha = 0.85f),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, theme.secondarySurface)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = theme.success, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "بلا إعلانات، موقعك لا يغادر جهازك.",
+                                    color = theme.textPrimary,
+                                    fontFamily = CairoFont,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.sp,
+                                    lineHeight = 16.sp
+                                )
+                            }
+                        }
+
                         Spacer(modifier = Modifier.height(12.dp))
 
                         Row(
