@@ -516,7 +516,16 @@ fun ProfileScreen(
             }
 
             // 2. Supabase Cloud Sync Status
-            val isSupabaseActive = SupabaseServices.isSupabaseAvailable
+            // v1.4.2 (F1): the badge used to read SupabaseServices.isSupabaseAvailable,
+            // which is only SupabaseConfig.isConfigured — a LOCAL format check (URL +
+            // key present) that never tests reachability — and showed CloudDone +
+            // "متصل" for the DELETED Supabase project. Same §3 violation class as
+            // the v1.4.1 loading-screen step. The badge is now always local
+            // (CloudOff + "محلي"), the same treatment as the Settings/Login badges
+            // in v1.4.1 §14. If Supabase is ever revived this badge needs a real
+            // reachability probe first — the config check must not be reintroduced
+            // as a "connected" signal. Supabase config/keys themselves are NOT
+            // deleted here (constitution §4).
             AppleCard(cornerRadius = 14.dp) {
                 Row(
                     modifier = Modifier
@@ -529,13 +538,13 @@ fun ProfileScreen(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(CircleShape)
-                            .background((if (isSupabaseActive) theme.success else theme.warning).copy(alpha = 0.14f)),
+                            .background(theme.textSecondary.copy(alpha = 0.14f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            if (isSupabaseActive) Icons.Default.CloudDone else Icons.Default.CloudQueue,
+                            Icons.Default.CloudOff,
                             contentDescription = null,
-                            tint = if (isSupabaseActive) theme.success else theme.warning,
+                            tint = theme.textSecondary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -548,19 +557,19 @@ fun ProfileScreen(
                             fontSize = 14.sp
                         )
                         Text(
-                            text = if (isSupabaseActive) "حسابك متصل ومزامن مع السحابة" else "التخزين محلي حالياً — Supabase غير مهيأ",
-                            color = if (isSupabaseActive) theme.success else theme.textSecondary,
+                            text = "التخزين محلي حالياً — المزامنة السحابية غير متاحة",
+                            color = theme.textSecondary,
                             fontFamily = NotoSansFont,
                             fontSize = 11.5.sp
                         )
                     }
                     Surface(
-                        color = (if (isSupabaseActive) theme.success else theme.textSecondary).copy(alpha = 0.14f),
+                        color = theme.textSecondary.copy(alpha = 0.14f),
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Text(
-                            text = if (isSupabaseActive) "متصل" else "محلي",
-                            color = if (isSupabaseActive) theme.success else theme.textSecondary,
+                            text = "محلي",
+                            color = theme.textSecondary,
                             fontFamily = CairoFont,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
