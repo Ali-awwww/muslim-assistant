@@ -130,9 +130,20 @@ class ScholarPreferences(private val context: Context) {
         }
     }
 
-    suspend fun syncLecturesFromCloud(scholarId: String): List<ScholarLecture> {
-        if (!SupabaseServices.isSupabaseAvailable) return getOfficialLectures(scholarId)
-        try {
+    /**
+     * v1.4.2 (F1): the returned Boolean reports whether the cloud was REALLY
+     * reached. Previously the caller toasted "تمت المزامنة … بنجاح" whenever
+     * this returned, but Database.getScholarLectures swallows its own
+     * failures (emptyList on error) and the catch below swallowed the rest —
+     * so the dead backend still produced a success toast (constitution §3).
+     * The gate is Database.ping(), a real live probe (app_updates limit 1,
+     * false on any failure), NOT the local isSupabaseAvailable config check.
+     * First is Pair(localData, cloudReached).
+     */
+    suspend fun syncLecturesFromCloud(scholarId: String): Pair<List<ScholarLecture>, Boolean> {
+        if (!SupabaseServices.isSupabaseAvailable) return getOfficialLectures(scholarId) to false
+        if (!SupabaseServices.Database.ping()) return getOfficialLectures(scholarId) to false
+        return try {
             val cloudRows = SupabaseServices.Database.getScholarLectures(scholarId)
             if (cloudRows.isNotEmpty()) {
                 val current = getDeveloperAddedLectures().toMutableList()
@@ -161,10 +172,11 @@ class ScholarPreferences(private val context: Context) {
                 }
                 saveDeveloperAddedLectures(current)
             }
+            getOfficialLectures(scholarId) to true
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
             e.printStackTrace()
+            getOfficialLectures(scholarId) to false
         }
-        return getOfficialLectures(scholarId)
     }
 
     private fun getDeveloperAddedLectures(): List<ScholarLecture> {
@@ -339,9 +351,12 @@ class ScholarPreferences(private val context: Context) {
         }
     }
 
-    suspend fun syncProposalsFromCloud(scholarId: String): List<LectureProposal> {
-        if (!SupabaseServices.isSupabaseAvailable) return getUserProposals(scholarId)
-        try {
+    /** v1.4.2 (F1): same honest-result contract as [syncLecturesFromCloud] —
+     * Pair(localData, cloudReached), gated on the live Database.ping() probe. */
+    suspend fun syncProposalsFromCloud(scholarId: String): Pair<List<LectureProposal>, Boolean> {
+        if (!SupabaseServices.isSupabaseAvailable) return getUserProposals(scholarId) to false
+        if (!SupabaseServices.Database.ping()) return getUserProposals(scholarId) to false
+        return try {
             val cloudRows = SupabaseServices.Database.getScholarProposals(scholarId)
             if (cloudRows.isNotEmpty()) {
                 val current = getAllProposals().toMutableList()
@@ -369,10 +384,11 @@ class ScholarPreferences(private val context: Context) {
                 }
                 saveProposals(current)
             }
+            getUserProposals(scholarId) to true
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
             e.printStackTrace()
+            getUserProposals(scholarId) to false
         }
-        return getUserProposals(scholarId)
     }
 
     private fun saveProposals(proposals: List<LectureProposal>) {
