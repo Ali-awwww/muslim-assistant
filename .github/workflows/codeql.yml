@@ -75,10 +75,13 @@ jobs:
 
     - name: Setup Gradle (Cache & Build Setup)
       if: matrix.language == 'java-kotlin'
-      uses: gradle/actions/setup-gradle@v4.1.0
+      uses: gradle/actions/setup-gradle@v5
       with:
         cache-read-only: false
-        gradle-home-cache-cleanup: true
+        # v1.4.2 (F7): gradle-home-cache-cleanup was deprecated and removed in
+        # v5 (superseded by cache-cleanup; 'on-success' is v5's default) —
+        # same upgrade as android-ci.yml in v1.4.1 §4.
+        cache-cleanup: 'on-success'
 
     - name: Setup Android SDK
       if: matrix.language == 'java-kotlin'
