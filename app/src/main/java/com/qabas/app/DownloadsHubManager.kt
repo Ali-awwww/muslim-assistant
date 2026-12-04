@@ -172,7 +172,6 @@ data class DownloadedMediaItem(
  */
 object DownloadsHubManager {
     private const val TAG = "DownloadsHubManager"
-    private const val MIN_FREE_SPACE_FOR_REEL_BYTES = 60L * 1024L * 1024L
     private const val PREFS_NAME = "qabas_downloads_hub_prefs"
     private const val KEY_DOWNLOADED_REELS = "downloaded_reels_json"
     private const val KEY_DOWNLOADED_MEDIA = "downloaded_media_json"
@@ -861,66 +860,8 @@ object DownloadsHubManager {
     }
 
     /**
-     * تنزيل الريل عبر عامل WorkManager ([DownloadWorker]) بدل كوروتين في الذاكرة:
-     * يبقى التنزيل حياً بعد موت العملية وإعادة تشغيل التطبيق، ويحترم قيود الشبكة
-     * (Wi-Fi فقط عند تفعيل الخيار)، ويُستأنف عبر HTTP Range من الملف الجزئي.
-     * إعادة المحاولة عند فشل الشبكة يتولاها WorkManager (تراجع خطي، 3 محاولات).
-     */
-    fun downloadReel(
-        context: Context,
-        reelId: String,
-        title: String,
-        videoUrl: String,
-        thumbnailUrl: String? = null,
-        author: String = "صانع محتوى",
-        onComplete: ((Boolean) -> Unit)? = null
-    ) {
-        if (isReelDownloaded(reelId)) {
-            onComplete?.invoke(true)
-            return
-        }
-
-        // فحص أمني: يُمنع جلب الملفات المحلية عبر رابط التحميل (منع ثغرات LFI / Path Traversal)
-        if (videoUrl.startsWith("file://") || videoUrl.startsWith("/") || videoUrl.startsWith("content://")) {
-            val err = "تم رفض المصدر: لا يمكن تحميل ملفات محلية كروابط ريلز. يجب استخدام روابط https آمنة حصراً."
-            updateDownloadError(reelId, title, err)
-            onComplete?.invoke(false)
-            return
-        }
-
-        // الروابط الشبكية: يُشترط أن تبدأ بـ https:// حصراً لضمان التشفير والنقل الآمن
-        if (!videoUrl.startsWith("https://", ignoreCase = true)) {
-            val err = "تم حظر الرابط: يُشترط استخدام رابط مشفر وآمن (HTTPS)."
-            updateDownloadError(reelId, title, err)
-            onComplete?.invoke(false)
-            return
-        }
-
-        if (StatFs(getReelsDirectory(context).path).availableBytes < MIN_FREE_SPACE_FOR_REEL_BYTES) {
-            // ق168: فشل المساحة عارض — يُحفظ الرابط لزر «إعادة» بعد
-            // تحرير مساحة؛ أما رفض الرابط أعلاه فحتمي فلا رابط إعادة له.
-            updateDownloadError(reelId, title, "المساحة الحرة غير كافية لتنزيل الريل", videoUrl)
-            onComplete?.invoke(false)
-            return
-        }
-
-        _activeReelDownloads.value = _activeReelDownloads.value + (reelId to ReelDownloadProgress(
-            reelId = reelId,
-            title = title,
-            progress = 0f,
-            // ق168: رابط الريل وصانعه ومصغّرته من البداية — بدونها كان
-            // إدخال الريل الفاشل بلا إعادة (إزالة فقط، ق119 للوسائط وحده).
-            sourceUrl = videoUrl,
-            author = author,
-            thumbnailUrl = thumbnailUrl
-        ))
-        val workId = DownloadWorker.enqueueReel(context, reelId, title, videoUrl, thumbnailUrl, author)
-        observeWorkCompletion(context, DownloadWorker.reelWorkName(reelId), workId, onComplete)
-    }
-
-    /**
-     * تنزيل ملف وسائط عبر عامل WorkManager (مسار واجهة المركز) — نفس ضمانات
-     * [downloadReel]: بقاء بعد موت العملية، قيود شبكة، واستئناف عبر Range.
+     * تنزيل ملف وسائط عبر عامل WorkManager (مسار واجهة المركز) — بقاء بعد
+     * موت العملية، قيود شبكة، واستئناف عبر Range.
      * المسار المتزامن [downloadMedia] يبقى للمنادين الذين يحتاجون المسار فوراً
      * (محلّل صوت الأذان)، وهو يستخدم محرك الاستئناف نفسه.
      */
@@ -970,30 +911,10 @@ object DownloadsHubManager {
         }
     }
 
-    private fun updateDownloadError(reelId: String, title: String, message: String, sourceUrl: String? = null) {
-        _activeReelDownloads.value = _activeReelDownloads.value + (reelId to ReelDownloadProgress(
-            reelId = reelId,
-            title = title,
-            isError = true,
-            errorMessage = message,
-            // ق168: رابط إعادة المحاولة للفشل العارض (مساحة مثلاً).
-            sourceUrl = sourceUrl
-        ))
-    }
-
     internal fun addDownloadedReel(context: Context, item: DownloadedReelItem) {
         val updated = _downloadedReels.value.filterNot { it.id == item.id } + item
         _downloadedReels.value = updated
         persistReelsList(context)
-    }
-
-    /**
-     * إلغاء تنزيل ريل جاري (عامل WorkManager) مع الإبقاء على الملف الجزئي
-     * ليُستأنف لاحقاً — الإلغاء لا يحذف التقدم أبداً.
-     */
-    fun cancelReelDownload(reelId: String) {
-        appContextRef?.let { DownloadWorker.cancelReel(it, reelId) }
-        _activeReelDownloads.value = _activeReelDownloads.value - reelId
     }
 
     /**
