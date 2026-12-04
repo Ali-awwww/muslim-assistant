@@ -91,13 +91,17 @@ class PrayerWidgetProvider : AppWidgetProvider() {
                     context, Calendar.getInstance(), city,
                 )
                 val boundaryAt = System.currentTimeMillis() + times.millisUntilNextPrayer + 1_000L
-                alarmManager.setAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP, boundaryAt, boundaryPendingIntent(context),
-                )
+                boundaryPendingIntent(context)?.let { boundary ->
+                    alarmManager.setAndAllowWhileIdle(
+                        AlarmManager.RTC_WAKEUP, boundaryAt, boundary,
+                    )
+                } ?: Log.w(TAG, "widget schedule failed: boundary PendingIntent is null")
                 val firstTick = System.currentTimeMillis() / TICK_INTERVAL_MS * TICK_INTERVAL_MS + TICK_INTERVAL_MS
-                alarmManager.setInexactRepeating(
-                    AlarmManager.RTC, firstTick, TICK_INTERVAL_MS, tickPendingIntent(context),
-                )
+                tickPendingIntent(context)?.let { tick ->
+                    alarmManager.setInexactRepeating(
+                        AlarmManager.RTC, firstTick, TICK_INTERVAL_MS, tick,
+                    )
+                } ?: Log.w(TAG, "widget schedule failed: tick PendingIntent is null")
             }.onFailure { Log.w(TAG, "widget schedule failed", it) }
         }
 
