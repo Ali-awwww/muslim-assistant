@@ -1,8 +1,6 @@
 package com.qabas.app
 
 import java.util.Locale
-import android.content.Context
-import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -29,11 +27,7 @@ object CloudServices {
         val clean = email.trim().lowercase(java.util.Locale.ROOT)
         return clean == OWNER_EMAIL || clean == TESTER_EMAIL
     }
-    private const val TAG = "CloudServices"
-    
     val isFirebaseInitialized: Boolean = false
-
-    fun tryInitFromSavedConfig(context: Context) {}
 
     // --- Supabase Auth compatibility surface ---
     // This facade intentionally exposes no local/fabricated sign-in state.
@@ -94,28 +88,6 @@ object CloudServices {
             .stateIn(authScope, SharingStarted.Eagerly, null)
 
         fun getCurrentUserId(): String? = SupabaseServices.Auth.getCurrentUserId()
-    }
-
-    suspend fun syncAdminClaim(context: Context) {
-        val authEmail = SupabaseServices.Auth.getCurrentUserEmail()
-        val role = if (authEmail.equals(OWNER_EMAIL, ignoreCase = true)) {
-            "owner"
-        } else {
-            SupabaseServices.Auth.getUserRoleFromMetadata().lowercase(Locale.ROOT)
-        }
-        // Observe cloud role transitions at sign-in and explicit role refresh, not only
-        // when the developer dashboard is opened. First observation per UID is silent.
-        RolePromotionNotifier.checkAndNotifyPromotion(
-            context = context,
-            userId = SupabaseServices.Auth.getCurrentUserId(),
-            newCloudRole = role
-        )
-
-        // Role flags are read live from the Supabase session (AdminGuard /
-        // SupabaseServices.Auth) — never cached in preferences: no reader
-        // ever consumed the cached is_admin/is_developer flags, so the
-        // stale cache writes were removed (review-r35).
-        Log.d(TAG, "Synchronized cloud role $role for authenticated account.")
     }
 
     // --- خدمة قاعدة البيانات (Supabase + Local Database) ---
