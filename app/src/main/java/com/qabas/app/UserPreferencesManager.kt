@@ -647,6 +647,8 @@ object UserPreferencesManager {
      * عمداً فلا مزامنة سحابية ولا ادعاء بها: جدول library_reading_state
      * في Supabase مخصص لحالات قراءة كتب المكتبة (مفتاحه معرّف كتاب)
      * ولا يصلح لعلامات آيات قرآنية، فلا نعيد استخدامه هنا.
+     * النسخة الاحتياطية المحلية تشملها (قسم «mushaf_bookmarks» في
+     * exportBackupJson/importBackupJson) فلا تضيع عند إعادة التثبيت.
      */
     data class MushafBookmark(
         val surah: Int,
@@ -1165,7 +1167,7 @@ object UserPreferencesManager {
 
             val root = JSONObject()
             root.put("app", "Muslim AI Assistant Islamic Studio")
-            root.put("version", "1.2.1")
+            root.put("version", "1.4.1")
             root.put("timestamp", System.currentTimeMillis())
             root.put("date_formatted", SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date()))
 
@@ -1187,6 +1189,12 @@ object UserPreferencesManager {
                 }
             }
             root.put("identity_preferences", identityObj)
+
+            // علامات المصحف (من qabas_prefs، خارج مفاتيح المزامنة السحابية
+            // عمداً) — تُحفَظ في النسخة الاحتياطية المحلية فقط فلا تضيع
+            // عند إعادة التثبيت، ولا تُزامَن سحابياً أبداً.
+            val bookmarksRaw = identityPrefs.getString("mushaf_bookmarks", null)
+            if (bookmarksRaw != null) root.put("mushaf_bookmarks", bookmarksRaw)
 
             // Bookmarks & Hadiths
             val hadiths = hadithDao.getAllHadithCardsOnce()
@@ -1283,6 +1291,12 @@ object UserPreferencesManager {
                 } finally {
                     isApplyingRemoteChanges = false
                 }
+            }
+            // استرجاع علامات المصحف من النسخة الاحتياطية (محلية فقط، لا سحابة).
+            if (root.has("mushaf_bookmarks")) {
+                context.getSharedPreferences(QABAS_PREFS_NAME, Context.MODE_PRIVATE).edit()
+                    .putString("mushaf_bookmarks", root.getString("mushaf_bookmarks"))
+                    .apply()
             }
             true
         }.getOrDefault(false)
