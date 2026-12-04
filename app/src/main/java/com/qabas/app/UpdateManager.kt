@@ -611,7 +611,7 @@ object UpdateManager {
             val requestBuilder = Request.Builder()
                 .url("https://api.github.com/repos/$targetRepo/releases?per_page=50")
                 .header("Accept", "application/vnd.github+json")
-                .header("User-Agent", "Qabas-Studio")
+                .header("User-Agent", "Qabas")
             if (!token.isNullOrBlank()) requestBuilder.header("Authorization", "Bearer $token")
 
             var responseBody: String? = null
@@ -768,7 +768,7 @@ object UpdateManager {
             val requestBuilder = Request.Builder()
                 .url("https://api.github.com/repos/$targetRepo/releases/latest")
                 .header("Accept", "application/vnd.github.v3+json")
-                .header("User-Agent", "Qabas-Studio")
+                .header("User-Agent", "Qabas")
 
             if (!targetToken.isNullOrBlank()) {
                 requestBuilder.header("Authorization", "Bearer $targetToken")
@@ -835,7 +835,7 @@ object UpdateManager {
                 val sourceRequest = Request.Builder()
                     .url("https://api.github.com/repos/$targetRepo/releases/tags/${java.net.URLEncoder.encode(sourceTag, "UTF-8")}")
                     .header("Accept", "application/vnd.github.v3+json")
-                    .header("User-Agent", "Qabas-Studio")
+                    .header("User-Agent", "Qabas")
                     .apply { if (!targetToken.isNullOrBlank()) header("Authorization", "Bearer $targetToken") }
                     .build()
                 client.newCall(sourceRequest).execute().use { sourceResponse ->
@@ -898,7 +898,7 @@ object UpdateManager {
             val builder = Request.Builder()
                 .url("https://api.github.com/repos/$owner/$repo/releases?per_page=5")
                 .header("Accept", "application/vnd.github.v3+json")
-                .header("User-Agent", "Qabas-Studio")
+                .header("User-Agent", "Qabas")
             if (!token.isNullOrBlank()) builder.header("Authorization", "Bearer $token")
             client.newCall(builder.build()).execute().use { resp ->
                 if (!resp.isSuccessful) throw IllegalStateException("GitHub: ${resp.code}")
@@ -938,7 +938,7 @@ object UpdateManager {
             val builder = Request.Builder()
                 .url("https://api.github.com/repos/$owner/$repo/actions/workflows/xdelta--updates.yml/runs?per_page=5")
                 .header("Accept", "application/vnd.github.v3+json")
-                .header("User-Agent", "Qabas-Studio")
+                .header("User-Agent", "Qabas")
             if (!token.isNullOrBlank()) builder.header("Authorization", "Bearer $token")
             client.newCall(builder.build()).execute().use { resp ->
                 if (!resp.isSuccessful) throw IllegalStateException("GitHub: ${resp.code}")
