@@ -18,13 +18,13 @@ import android.content.Context
  *   بطاقة الخطة (PLAN_PENDING) — فاعتماد الخطة هو التأكيد البشري هناك،
  *   لذا يُفحص التفعيل ونطاق المسارات فقط دون طلب موافقة مدمرة ثانية.
  *
- * الأدوات المدمرة (delete_file / merge_pr / create_pr / publish_to_reels)
+ * الأدوات المدمرة (delete_file / merge_pr / create_pr)
  * لا تُنفذ في حلقة LLM إلا بموافقة بشرية لمرة واحدة صالحة 10 دقائق،
  * تُمنح من تبويب الأدوات عبر حوار تأكيد حقيقي.
  */
 object AgentToolGate {
 
-    val DESTRUCTIVE_TOOLS = setOf("delete_file", "merge_pr", "create_pr", "publish_to_reels")
+    val DESTRUCTIVE_TOOLS = setOf("delete_file", "merge_pr", "create_pr")
 
     /** صلاحية الموافقة المدمرة لمرة واحدة. */
     const val DESTRUCTIVE_APPROVAL_VALID_MS = 10 * 60 * 1000L
