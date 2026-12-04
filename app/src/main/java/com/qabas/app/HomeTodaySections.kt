@@ -89,14 +89,14 @@ class HomeTodayState(private val appContext: Context) {
 
     /** تسمية ورد اليوم (تُعرض عند غياب آخر قراءة مسجلة). */
     val wirdLabel: String
-        get() = if (wirdDone) "ورد اليوم مكتمل" else "ورد اليوم بانتظارك"
+        get() = if (wirdDone) Translator.tr("ورد اليوم مكتمل") else Translator.tr("ورد اليوم بانتظارك")
 
     /** تسمية آخر قراءة مسجلة، أو null لعرض حالة الورد بدلها. */
     val lastReadLabel: String?
         get() = lastRead?.let { read ->
             val surahName = QuranDataProvider.surahNameOf(read.surah)
-            if (read.page != null) "المصحف — سورة $surahName، صفحة ${read.page}"
-            else "المصحف — سورة $surahName، آية ${read.ayah}"
+            if (read.page != null) Translator.trf("المصحف — سورة {0}، صفحة {1}", surahName, read.page)
+            else Translator.trf("المصحف — سورة {0}، آية {1}", surahName, read.ayah)
         }
 
     fun updatePrayerCountdown() {
@@ -239,14 +239,21 @@ fun HomeTodayCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "بطاقة اليوم",
+                    text = Translator.tr("بطاقة اليوم"),
                     color = theme.textPrimary,
                     fontFamily = CairoFont,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp
                 )
                 Text(
-                    text = SimpleDateFormat("EEEE، d MMMM", Locale("ar")).format(Date()),
+                    // v1.4.2 (203): التاريخ يتبع لغة الواجهة — النمط
+                    // والـ locale عربيان في الوضع العربي، إنجليزيان
+                    // في الوضع الإنجليزي (قراءة currentLanguage في
+                    // التكوين تُعيد التركيب عند تبديل اللغة).
+                    text = SimpleDateFormat(
+                        if (Translator.currentLanguage == "en") "EEEE, d MMMM" else "EEEE، d MMMM",
+                        if (Translator.currentLanguage == "en") Locale.US else Locale("ar")
+                    ).format(Date()),
                     color = theme.textSecondary,
                     fontFamily = CairoFont,
                     fontSize = 12.sp
@@ -302,7 +309,7 @@ fun HomeTodayCard(
             state.verseOfDay?.let { verse ->
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = "آية اليوم",
+                        text = Translator.tr("آية اليوم"),
                         color = theme.primary,
                         fontFamily = CairoFont,
                         fontWeight = FontWeight.SemiBold,
@@ -318,7 +325,7 @@ fun HomeTodayCard(
                         modifier = Modifier.fillMaxWidth()
                     )
                     Text(
-                        text = "سورة ${verse.surahName} • الآية ${verse.verseNumber}",
+                        text = Translator.trf("سورة {0} • الآية {1}", verse.surahName, verse.verseNumber),
                         color = theme.textSecondary,
                         fontFamily = CairoFont,
                         fontSize = 12.sp,
@@ -333,7 +340,7 @@ fun HomeTodayCard(
             state.hadithOfDay?.let { hadith ->
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = "حديث اليوم",
+                        text = Translator.tr("حديث اليوم"),
                         color = theme.primary,
                         fontFamily = CairoFont,
                         fontWeight = FontWeight.SemiBold,
@@ -362,7 +369,7 @@ fun HomeTodayCard(
                     // ومضة الفائدة نفسها التي يحملها إشعار اليوم.
                     if (hadith.benefit.isNotBlank()) {
                         Text(
-                            text = "ومضة: ${hadith.benefit}",
+                            text = Translator.trf("ومضة: {0}", hadith.benefit),
                             color = theme.textSecondary,
                             fontFamily = CairoFont,
                             fontSize = 12.sp,
@@ -380,14 +387,14 @@ fun HomeTodayCard(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "هدف اليوم",
+                        text = Translator.tr("هدف اليوم"),
                         color = theme.textPrimary,
                         fontFamily = CairoFont,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 14.sp
                     )
                     Text(
-                        text = "${state.goalDoneCount} من 3",
+                        text = Translator.trf("{0} من 3", state.goalDoneCount),
                         color = theme.textSecondary,
                         fontFamily = CairoFont,
                         fontSize = 12.sp
@@ -404,7 +411,7 @@ fun HomeTodayCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     HomeGoalChip(
-                        label = "الصلاة",
+                        label = Translator.tr("الصلاة"),
                         done = state.prayedToday,
                         modifier = Modifier.weight(1f),
                         // review-r13: كان الشريحة الوحيدة بلا نقر بين أخواتها
@@ -412,13 +419,13 @@ fun HomeTodayCard(
                         onClick = onOpenPrayerTimes
                     )
                     HomeGoalChip(
-                        label = "الأذكار",
+                        label = Translator.tr("الأذكار"),
                         done = state.azkarDone,
                         modifier = Modifier.weight(1f),
                         onClick = onOpenAzkar
                     )
                     HomeGoalChip(
-                        label = "الورد",
+                        label = Translator.tr("الورد"),
                         done = state.wirdDone,
                         modifier = Modifier.weight(1f),
                         onClick = onOpenMishkatHub
@@ -431,7 +438,7 @@ fun HomeTodayCard(
                     ) {
                         Icon(Icons.Default.CheckCircle, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("تأكيد أداء الصلاة", fontFamily = CairoFont, fontWeight = FontWeight.SemiBold)
+                        Text(Translator.tr("تأكيد أداء الصلاة"), fontFamily = CairoFont, fontWeight = FontWeight.SemiBold)
                     }
                 } else {
                     // review-r13: التأكيد كان بلا تراجع — ضغطة خاطئة تُحبس
@@ -443,7 +450,7 @@ fun HomeTodayCard(
                         Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF86D6A6))
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "تم تأكيد أداء الصلاة لهذا اليوم — اضغط للتراجع",
+                            text = Translator.tr("تم تأكيد أداء الصلاة لهذا اليوم — اضغط للتراجع"),
                             color = Color(0xFF86D6A6),
                             fontFamily = CairoFont,
                             fontWeight = FontWeight.SemiBold,
@@ -505,7 +512,7 @@ fun HomeContinueRow(
     val lastRead = state.lastRead
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            text = "أكمل من حيث توقفت",
+            text = Translator.tr("أكمل من حيث توقفت"),
             color = theme.textPrimary,
             fontFamily = CairoFont,
             fontWeight = FontWeight.Bold,
@@ -521,14 +528,14 @@ fun HomeContinueRow(
                     HomeContinueChip(
                         icon = Icons.Default.MenuBook,
                         title = state.lastReadLabel ?: state.wirdLabel,
-                        subtitle = "أكمل من حيث توقفت",
+                        subtitle = Translator.tr("أكمل من حيث توقفت"),
                         onClick = { onOpenMushaf(lastRead.surah, lastRead.ayah, lastRead.page) }
                     )
                 } else {
                     HomeContinueChip(
                         icon = Icons.Default.MenuBook,
                         title = state.wirdLabel,
-                        subtitle = "القرآن الكريم",
+                        subtitle = Translator.tr("القرآن الكريم"),
                         onClick = onOpenMishkatHub
                     )
                 }
@@ -536,10 +543,10 @@ fun HomeContinueRow(
             item {
                 HomeContinueChip(
                     icon = Icons.Default.AutoStories,
-                    title = if (state.azkarDone) "أذكار اليوم مكتملة"
-                    else if (state.morningAzkarDone || state.eveningAzkarDone) "أذكار اليوم جزئياً"
-                    else "أذكار اليوم",
-                    subtitle = "الصباح والمساء",
+                    title = if (state.azkarDone) Translator.tr("أذكار اليوم مكتملة")
+                    else if (state.morningAzkarDone || state.eveningAzkarDone) Translator.tr("أذكار اليوم جزئياً")
+                    else Translator.tr("أذكار اليوم"),
+                    subtitle = Translator.tr("الصباح والمساء"),
                     onClick = onOpenAzkar
                 )
             }
@@ -550,14 +557,14 @@ fun HomeContinueRow(
             val tasbeehCycles = state.tasbeehCount / 33
             val tasbeehInCycle = state.tasbeehCount % 33
             val tasbeehTitle = when {
-                tasbeehCycles == 0 -> "التسبيح: ${state.tasbeehCount} / 33"
-                tasbeehInCycle == 0 -> "التسبيح: 33 / 33"
-                else -> "التسبيح: $tasbeehInCycle / 33"
+                tasbeehCycles == 0 -> Translator.trf("التسبيح: {0} / 33", state.tasbeehCount)
+                tasbeehInCycle == 0 -> Translator.tr("التسبيح: 33 / 33")
+                else -> Translator.trf("التسبيح: {0} / 33", tasbeehInCycle)
             }
             val tasbeehSubtitle = if (tasbeehCycles > 0) {
-                "دورة مكتملة $tasbeehCycles — اضغط للزيادة"
+                Translator.trf("دورة مكتملة {0} — اضغط للزيادة", tasbeehCycles)
             } else {
-                "اضغط للزيادة"
+                Translator.tr("اضغط للزيادة")
             }
             item {
                 HomeContinueChip(
@@ -672,12 +679,12 @@ fun HomeGlobalSearch(
             value = query,
             onValueChange = { query = it },
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("ابحث في القرآن والحديث والمكتبة…", fontFamily = CairoFont) },
+            placeholder = { Text(Translator.tr("ابحث في القرآن والحديث والمكتبة…"), fontFamily = CairoFont) },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             trailingIcon = {
                 if (query.isNotBlank()) {
                     IconButton(onClick = { query = "" }) {
-                        Icon(Icons.Default.Clear, contentDescription = "مسح البحث")
+                        Icon(Icons.Default.Clear, contentDescription = Translator.tr("مسح البحث"))
                     }
                 }
             },
@@ -689,7 +696,7 @@ fun HomeGlobalSearch(
         // يُقال ذلك صراحة بدل غياب المجموعة صامتاً.
         if (query.trim().length == 2) {
             Text(
-                "البحث في القرآن يحتاج 3 أحرف فأكثر.",
+                Translator.tr("البحث في القرآن يحتاج 3 أحرف فأكثر."),
                 color = theme.textSecondary,
                 fontFamily = CairoFont,
                 fontSize = 11.sp
@@ -704,11 +711,11 @@ fun HomeGlobalSearch(
             ) {
                 CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.width(8.dp))
-                Text("جارٍ البحث…", color = theme.textSecondary, fontFamily = CairoFont, fontSize = 12.sp)
+                Text(Translator.tr("جارٍ البحث…"), color = theme.textSecondary, fontFamily = CairoFont, fontSize = 12.sp)
             }
         } else if (hasSearched && results.isEmpty) {
             Text(
-                text = "لا توجد نتائج مطابقة لـ «${query.trim()}»",
+                text = Translator.trf("لا توجد نتائج مطابقة لـ «{0}»", query.trim()),
                 color = theme.textSecondary,
                 fontFamily = CairoFont,
                 fontSize = 13.sp,
@@ -717,18 +724,18 @@ fun HomeGlobalSearch(
             )
         } else if (hasSearched) {
             if (results.quran.isNotEmpty()) {
-                HomeSearchGroup(title = "القرآن الكريم (${results.quran.size})") {
+                HomeSearchGroup(title = Translator.trf("القرآن الكريم ({0})", results.quran.size)) {
                     results.quran.forEach { verse ->
                         HomeSearchRow(
                             title = verse.verseText,
-                            subtitle = "سورة ${verse.surahName} • الآية ${verse.verseNumber}",
+                            subtitle = Translator.trf("سورة {0} • الآية {1}", verse.surahName, verse.verseNumber),
                             onClick = { onOpenQuranVerse(verse.surahNumber, verse.verseNumber) }
                         )
                     }
                 }
             }
             if (results.hadith.isNotEmpty()) {
-                HomeSearchGroup(title = "الحديث (${results.hadith.size})") {
+                HomeSearchGroup(title = Translator.trf("الحديث ({0})", results.hadith.size)) {
                     results.hadith.forEach { hadith ->
                         HomeSearchRow(
                             title = hadith.title,
@@ -739,7 +746,7 @@ fun HomeGlobalSearch(
                 }
             }
             if (results.library.isNotEmpty()) {
-                HomeSearchGroup(title = "المكتبة (${results.library.size})") {
+                HomeSearchGroup(title = Translator.trf("المكتبة ({0})", results.library.size)) {
                     results.library.forEach { result ->
                         HomeSearchRow(
                             title = result.book.title,
