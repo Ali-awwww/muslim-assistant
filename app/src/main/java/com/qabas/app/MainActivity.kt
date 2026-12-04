@@ -57,14 +57,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import coil.compose.AsyncImage
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import android.net.Uri
-import android.graphics.BitmapFactory
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
-import androidx.core.content.FileProvider
 
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -238,58 +230,15 @@ class MainActivity : ComponentActivity() {
         val view = LocalView.current
         val scope = rememberCoroutineScope()
         
-        val prefs = context.getSharedPreferences("qabas_prefs", Context.MODE_PRIVATE)
         val accountAuthState by SupabaseRepository.getInstance().authState.collectAsState()
         val isGuestUser = accountAuthState.requiresInteractiveLogin()
         val isRegisteredUser = accountAuthState is AuthState.Authenticated
         val isCameraEnabled by SpatialCameraPreferencesManager.cameraEnabled.collectAsState()
 
-        var showFab by remember { mutableStateOf(prefs.getBoolean("show_floating_debug_fabs", false)) }
         var showReportDialog by remember { mutableStateOf(false) }
-        var showCameraChooser by remember { mutableStateOf(false) }
         var screenshotBitmap by remember { mutableStateOf<Bitmap?>(null) }
         var screenshotFile by remember { mutableStateOf<File?>(null) }
-        var pendingCameraFileUri by remember { mutableStateOf<Uri?>(null) }
 
-        val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-            uri?.let {
-                scope.launch(Dispatchers.IO) {
-                    val bmp = runCatching { context.contentResolver.openInputStream(it)?.use { s -> BitmapFactory.decodeStream(s) } }.getOrNull()
-                    withContext(Dispatchers.Main) {
-                        if (bmp != null) {
-                            val file = BugReportManager.saveBitmapToCache(context, bmp)
-                            screenshotBitmap = bmp
-                            screenshotFile = file
-                            showReportDialog = true
-                        }
-                    }
-                }
-            }
-        }
-        val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-            pendingCameraFileUri?.let { uri ->
-                scope.launch(Dispatchers.IO) {
-                    val bmp = runCatching { context.contentResolver.openInputStream(uri)?.use { s -> BitmapFactory.decodeStream(s) } }.getOrNull()
-                    withContext(Dispatchers.Main) {
-                        if (ok && bmp != null) {
-                            val file = BugReportManager.saveBitmapToCache(context, bmp)
-                            screenshotBitmap = bmp
-                            screenshotFile = file
-                            showReportDialog = true
-                        }
-                    }
-                }
-            }
-        }
-        val cameraPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) {
-                val file = File(context.cacheDir, "bug_camera_${System.currentTimeMillis()}.jpg")
-                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-                pendingCameraFileUri = uri
-                cameraLauncher.launch(uri)
-            }
-        }
-        
         var description by remember { mutableStateOf("") }
         var reportType by remember { mutableStateOf("BUG") }
         var isSubmitting by remember { mutableStateOf(false) }
@@ -574,60 +523,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            if (showCameraChooser) {
-                val theme = QabasTheme.current
-                Dialog(onDismissRequest = { showCameraChooser = false }) {
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = theme.cardSurface,
-                        border = BorderStroke(0.5.dp, theme.separator.copy(alpha = 0.6f))
-                    ) {
-                        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("إرفاق صورة للبلاغ", color = theme.textPrimary, fontFamily = CairoFont, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                            HorizontalDivider(thickness = 0.5.dp, color = theme.separator.copy(alpha = 0.45f))
-                            TextButton(
-                                onClick = {
-                                    showCameraChooser = false
-                                    showFab = false
-                                    scope.launch {
-                                        delay(150)
-                                        val bitmap = BugReportManager.captureScreenshot(view)
-                                        if (bitmap != null) {
-                                            val file = BugReportManager.saveBitmapToCache(context, bitmap)
-                                            screenshotBitmap = bitmap
-                                            screenshotFile = file
-                                            showReportDialog = true
-                                        }
-                                        showFab = true
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("لقطة شاشة", color = theme.primary, fontFamily = CairoFont) }
-                            TextButton(
-                                onClick = {
-                                    showCameraChooser = false
-                                    if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-                                        val file = File(context.cacheDir, "bug_camera_${System.currentTimeMillis()}.jpg")
-                                        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-                                        pendingCameraFileUri = uri
-                                        cameraLauncher.launch(uri)
-                                    } else {
-                                        cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("التقاط بالكاميرا", color = theme.primary, fontFamily = CairoFont) }
-                            TextButton(
-                                onClick = {
-                                    showCameraChooser = false
-                                    galleryLauncher.launch("image/*")
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("اختيار من المعرض", color = theme.primary, fontFamily = CairoFont) }
-                        }
-                    }
-                }
-            }
         }
     }
 
