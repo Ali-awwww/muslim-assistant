@@ -130,7 +130,7 @@ object AgentConnectivityEngine {
             val modelsReq = Request.Builder()
                 .url("https://openrouter.ai/api/v1/models")
                 .header("Authorization", "Bearer $apiKey")
-                .header("User-Agent", "Qabas-Studio")
+                .header("User-Agent", "Qabas")
                 .get()
                 .build()
             val modelsResp = SharedHttpClient.instance.newCall(modelsReq).execute()
@@ -160,7 +160,7 @@ object AgentConnectivityEngine {
                 val keyReq = Request.Builder()
                     .url("https://openrouter.ai/api/v1/auth/key")
                     .header("Authorization", "Bearer $apiKey")
-                    .header("User-Agent", "Qabas-Studio")
+                    .header("User-Agent", "Qabas")
                     .get()
                     .build()
                 SharedHttpClient.instance.newCall(keyReq).execute().use { keyResp ->
@@ -213,7 +213,7 @@ object AgentConnectivityEngine {
             val request = Request.Builder()
                 .url(url)
                 .header("Authorization", "Bearer $apiKey")
-                .header("User-Agent", "Qabas-Studio")
+                .header("User-Agent", "Qabas")
                 .get()
                 .build()
             val response = SharedHttpClient.instance.newCall(request).execute()
@@ -285,7 +285,7 @@ object AgentConnectivityEngine {
                 .url(url)
                 .get()
                 .header("x-goog-api-key", apiKey)
-                .header("User-Agent", "Qabas-Studio")
+                .header("User-Agent", "Qabas")
                 .build()
 
             val response = SharedHttpClient.instance.newCall(request).execute()
@@ -342,7 +342,7 @@ object AgentConnectivityEngine {
         try {
             val builder = Request.Builder()
                 .header("Accept", "application/vnd.github.v3+json")
-                .header("User-Agent", "Qabas-Studio")
+                .header("User-Agent", "Qabas")
 
             if (token.isNotBlank()) {
                 val url = if (repoFullName.isNotBlank() && "/" in repoFullName) {
