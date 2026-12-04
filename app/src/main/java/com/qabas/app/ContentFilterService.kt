@@ -39,11 +39,6 @@ object ContentFilterService {
         "حكمة", "تزكية", "أخلاق", "بر الوالدين", "الصلاة", "رمضان", "الصبر", "الإيمان"
     )
 
-    private val audioExclusions = listOf(
-        "music", "song", "melody", "instrumental", "beat",
-        "موسيقى", "أغنية", "لحن", "إيقاع", "عزف"
-    )
-
     /**
      * Fast local rule-based inspection (instant, offline)
      */
@@ -274,25 +269,4 @@ object ContentFilterService {
         }
         return filteredQuery.trim()
     }
-    
-    fun filterAudioQuery(query: String): String {
-        var filteredQuery = query.lowercase()
-        audioExclusions.forEach { word ->
-            filteredQuery = filteredQuery.replace(word, "")
-        }
-        return filteredQuery.trim()
-    }
-    
-    fun getFallbackAudio(query: String): String {
-        val q = query.lowercase()
-        return when {
-            q.contains("nature") || q.contains("طبيعة") -> "assets/audio/nature.mp3"
-            q.contains("city") || q.contains("مدينة") -> "assets/audio/city.mp3"
-            q.contains("calm") || q.contains("هادئ") -> "assets/audio/calm.mp3"
-            q.contains("activity") || q.contains("نشاط") -> "assets/audio/activity.mp3"
-            q.contains("dramatic") || q.contains("درامي") -> "assets/audio/dramatic.mp3"
-            else -> "assets/audio/calm.mp3"
-        }
-    }
 }
-
