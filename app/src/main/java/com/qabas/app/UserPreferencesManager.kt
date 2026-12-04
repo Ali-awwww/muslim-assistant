@@ -88,7 +88,9 @@ object UserPreferencesManager {
     val mushafScript: StateFlow<String> = _mushafScript.asStateFlow()
 
     // ── 2. Prayer & Spiritual Reminders ──
-    private val _calculationMethod = MutableStateFlow("MAKKAH") // "MAKKAH", "MWL", "EGYPT", "KARACHI", "ISNA"
+    // v1.4.2 (217): "MAKKAH", "MWL", "EGYPT", "KARACHI", "ISNA", "DUBAI",
+    // "DIYANET", "KUWAIT", "QATAR", "SINGAPORE", "MOON_SIGHTING"
+    private val _calculationMethod = MutableStateFlow("MAKKAH")
     val calculationMethod: StateFlow<String> = _calculationMethod.asStateFlow()
     private val _asrMadhab = MutableStateFlow("SHAFI") // "SHAFI" (shadow 1) or "HANAFI" (shadow 2)
     val asrMadhab: StateFlow<String> = _asrMadhab.asStateFlow()
