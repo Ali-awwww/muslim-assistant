@@ -2292,7 +2292,7 @@ object StyleBrain {
                         parsedResult.put("analysisSource", "MODEL")
                         // ق160: استدعاء Gemini Vision المباشر كان يمر بلا أثر في تتبع التكلفة.
                         runCatching {
-                            VibeCostTracker.recordEstimated(actualContext, "gemini", "gemini-2.5-flash", promptText, rawText, "تحليل إطارات بصري")
+                            GeminiCostTracker.recordEstimated(actualContext, "gemini", "gemini-2.5-flash", promptText, rawText, "تحليل إطارات بصري")
                         }
                         return@withContext parsedResult
                     }
