@@ -344,7 +344,7 @@ fun RegisterScreen(
                             onValueChange = { customId = it.trim().removePrefix("@").replace(" ", "_") },
                             label = { Text("اسم المستخدم / المعرّف (Handle)", fontFamily = CairoFont, fontSize = 12.sp) },
                             placeholder = {
-                                Text("مثال: aliwalead أو qbs_ahmed", color = theme.textSecondary.copy(alpha = 0.65f), fontSize = 12.sp, fontFamily = NotoSansFont)
+                                Text("مثال: qbs_user", color = theme.textSecondary.copy(alpha = 0.65f), fontSize = 12.sp, fontFamily = NotoSansFont)
                             },
                             textStyle = TextStyle(fontFamily = RobotoMonoFont, fontSize = 14.sp, color = theme.textPrimary),
                             leadingIcon = {
