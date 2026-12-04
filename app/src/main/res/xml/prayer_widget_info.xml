@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ودجت مواقيت الصلاة (216). updatePeriodMillis=0 عمداً: التحديث بمنبّهات
+     الودجت نفسه (عند الصلاة القادمة + كل دقيقة)، لا باستيقاظ النظام كل 30 دقيقة. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp"
+    android:minHeight="110dp"
+    android:updatePeriodMillis="0"
+    android:initialLayout="@layout/prayer_widget"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen"
+    android:description="@string/prayer_widget_description" />
