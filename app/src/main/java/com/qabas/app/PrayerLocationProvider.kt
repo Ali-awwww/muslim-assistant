@@ -68,6 +68,12 @@ object PrayerLocationProvider {
                 "US", "CA" -> CalculationMethod.ISNA
                 "PK", "AF" -> CalculationMethod.KARACHI
                 "AE" -> CalculationMethod.DUBAI
+                // v1.4.2 (217): الطرق الجديدة في التحديد التلقائي من GPS —
+                // سنغافورة وماليزيا وإندونيسيا تشترك في 20/18 (MUIS).
+                "TR" -> CalculationMethod.DIYANET
+                "KW" -> CalculationMethod.KUWAIT
+                "QA" -> CalculationMethod.QATAR
+                "SG", "MY", "ID" -> CalculationMethod.SINGAPORE
                 else -> CalculationMethod.MUSLIM_WORLD_LEAGUE
             }
             val geocodedCityNameEn = address?.locality ?: address?.subAdminArea ?: "Current location"
