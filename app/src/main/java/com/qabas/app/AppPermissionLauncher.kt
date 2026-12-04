@@ -77,9 +77,6 @@ fun AppStartupPermissionHandler(
     var isMicGranted by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
     }
-    var isCameraGranted by remember {
-        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
-    }
 
     fun refreshStates() {
         isBatteryIgnored = BackgroundPermissionManager.isBatteryOptimizationIgnored(context)
@@ -87,7 +84,6 @@ fun AppStartupPermissionHandler(
         isNotificationGranted = BackgroundPermissionManager.areNotificationsEnabled(context)
         canFullScreen = BackgroundPermissionManager.canUseFullScreenIntent(context)
         isMicGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        isCameraGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
     }
 
     // Auto-refresh when user returns to app
@@ -122,11 +118,11 @@ fun AppStartupPermissionHandler(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !isNotificationGranted) {
             list.add(Manifest.permission.POST_NOTIFICATIONS)
         }
-        // (ق64) الميكروفون والكاميرا لا يُطلبان تلقائياً عند الإقلاع:
-        // ميزتا استوديو تُطلبان عند الاستخدام (شاشة الكاميرا تطلب عند
-        // الفتح، وأزرار التسجيل تطلب عند النقر)، وطلبهما بلا سياق يحرق
-        // نافذة النظام الوحيدة فيرفضهما المستخدم فيموتان نهائياً قبل أن
-        // يستعمل الاستوديو أصلاً. بطاقتاهما في الحوار أدناه تطلبان عند النقر.
+        // (ق64) الميكروفون لا يُطلب تلقائياً عند الإقلاع:
+        // ميزة استوديو تُطلب عند الاستخدام (أزرار التسجيل تطلب عند النقر)،
+        // وطلبه بلا سياق يحرق نافذة النظام الوحيدة فيرفضه المستخدم فيموت
+        // نهائياً قبل أن يستعمل الاستوديو أصلاً. بطاقته في الحوار أدناه
+        // تطلب عند النقر.
         if (list.isNotEmpty()) {
             permissionLauncher.launch(list.toTypedArray())
         }
@@ -170,7 +166,6 @@ fun AppStartupPermissionHandler(
             isNotificationGranted = isNotificationGranted,
             canFullScreen = canFullScreen,
             isMicGranted = isMicGranted,
-            isCameraGranted = isCameraGranted,
             onDismiss = {
                 showPermissionDialog = false
                 prefs.edit().putBoolean("bg_permission_dismissed", true).apply()
@@ -197,10 +192,6 @@ fun AppStartupPermissionHandler(
             },
             onRequestMic = {
                 requestRuntimeOrSettings(Manifest.permission.RECORD_AUDIO)
-                refreshStates()
-            },
-            onRequestCamera = {
-                requestRuntimeOrSettings(Manifest.permission.CAMERA)
                 refreshStates()
             },
             onOpenFullHub = {
@@ -238,14 +229,12 @@ fun BackgroundPermissionsDialog(
     isNotificationGranted: Boolean,
     canFullScreen: Boolean = true,
     isMicGranted: Boolean = true,
-    isCameraGranted: Boolean = true,
     onDismiss: () -> Unit,
     onRequestBattery: () -> Unit,
     onRequestExactAlarm: () -> Unit,
     onRequestNotifications: () -> Unit,
     onRequestFullScreen: () -> Unit = {},
     onRequestMic: () -> Unit = {},
-    onRequestCamera: () -> Unit = {},
     onOpenFullHub: () -> Unit = {},
     onGrantAll: () -> Unit
 ) {
