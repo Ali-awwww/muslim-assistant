@@ -514,7 +514,12 @@ fun StorageAndBackupSection(
                     }
 
                     Surface(
-                        color = (if (isSupabaseAvailable) theme.success else theme.textSecondary).copy(alpha = 0.16f),
+                        // No verified connection exists to report: isSupabaseAvailable is a
+                        // local-config check only, and the Supabase project is deleted —
+                        // so this badge always shows the honest local state ("محلي") and
+                        // never claims a live connection. Sync buttons below still attempt
+                        // a real sync and report their real outcome via toast (v1.4.1 §14).
+                        color = theme.textSecondary.copy(alpha = 0.16f),
                         shape = RoundedCornerShape(10.dp)
                     ) {
                         Row(
@@ -522,15 +527,15 @@ fun StorageAndBackupSection(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                if (isSupabaseAvailable) Icons.Default.CloudDone else Icons.Default.CloudOff,
+                                Icons.Default.CloudOff,
                                 contentDescription = null,
-                                tint = if (isSupabaseAvailable) theme.success else theme.textSecondary,
+                                tint = theme.textSecondary,
                                 modifier = Modifier.size(13.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                if (isSupabaseAvailable) "متصل" else "محلي",
-                                color = if (isSupabaseAvailable) theme.success else theme.textSecondary,
+                                "محلي",
+                                color = theme.textSecondary,
                                 fontFamily = CairoFont,
                                 fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold,
