@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">مساعد المسلم</string>
+    <!-- v1.4.2 (216): وصف الودجت في منتقي الودجت -->
+    <string name="prayer_widget_description">Prayer times — current and next prayer with countdown</string>
 </resources>
