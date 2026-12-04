@@ -598,7 +598,10 @@ fun LoginScreen(
                         label = { Text("البريد الإلكتروني / رقم الحساب / المعرّف", fontFamily = CairoFont, fontSize = 12.sp) },
                         placeholder = {
                             Text(
-                                "example@example.com أو 000001 أو USR-8291",
+                                // v1.4.2 (214): مثالان محايدان فقط — كان هنا
+                                // «000001» و«USR-8291» بصيغة أرقام حساب/معرّف
+                                // تبدو كبيانات حقيقية.
+                                "example@example.com أو qbs_user",
                                 color = theme.textSecondary.copy(alpha = 0.7f),
                                 fontSize = 12.sp,
                                 fontFamily = NotoSansFont
