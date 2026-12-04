@@ -18,10 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -180,7 +178,7 @@ fun GoogleSignInButton(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "دليل تفعيل Google OAuth في Supabase // GUIDE & CONFIG",
+                    text = "دليل تفعيل تسجيل الدخول عبر Google // GUIDE & CONFIG",
                     color = primaryColor.copy(alpha = 0.75f),
                     fontFamily = RobotoMonoFont,
                     fontWeight = FontWeight.SemiBold,
@@ -192,7 +190,12 @@ fun GoogleSignInButton(
 }
 
 /**
- * نافذة HUD متطورة تشرح وتسمح بتفعيل وتهيئة تسجيل الدخول عبر Google في Supabase
+ * نافذة HUD متطورة تشرح وتسمح بتفعيل وتهيئة تسجيل الدخول عبر Google.
+ * v1.4.2 (F2): the old tab 1 guided the developer to enable the Google
+ * provider in the (deleted) Supabase dashboard and linked to it — dead link,
+ * dead steps. The direction is Firebase Auth (Q5); no Firebase project
+ * exists yet and Auth is NOT claimed enabled anywhere here — this dialog is
+ * prep guidance only (Google Cloud Web Client ID, tabs 2–3).
  */
 @Composable
 fun GoogleSupabaseSetupDialog(
@@ -201,15 +204,17 @@ fun GoogleSupabaseSetupDialog(
 ) {
     val theme = QabasTheme.current
     val context = LocalContext.current
-    val clipboardManager = LocalClipboardManager.current
     val coroutineScope = rememberCoroutineScope()
     val primaryColor = qabasPrimary()
     val accentColor = qabasAccent()
 
-    var activeTab by remember { mutableStateOf(0) } // 0: Supabase Guide, 1: Google Cloud, 2: App Key Config
+    var activeTab by remember { mutableStateOf(0) } // 0: Cloud status (Firebase direction), 1: Google Cloud, 2: App Key Config
     var currentClientId by remember { mutableStateOf(GoogleAuthHelper.getWebClientId(context)) }
 
-    val callbackUrl = GoogleAuthHelper.SUPABASE_GOOGLE_CALLBACK_URL
+    // v1.4.2 (F2): the old callbackUrl (GoogleAuthHelper.SUPABASE_GOOGLE_CALLBACK_URL,
+    // derived from the DELETED Supabase project's URL) was shown in tab 1 as the
+    // Redirect URI to paste into Google Cloud and again in tab 2 step 5 — both
+    // uses removed; no dead-project URL is displayed anywhere in this dialog.
     val isConfigured = GoogleAuthHelper.isWebClientIdConfigured(context)
 
     Dialog(
@@ -260,7 +265,7 @@ fun GoogleSupabaseSetupDialog(
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = "بروتوكول تهيئة GOOGLE AUTH // SUPABASE",
+                                        text = "بروتوكول تهيئة GOOGLE AUTH",
                                         color = primaryColor,
                                         fontFamily = RobotoMonoFont,
                                         fontWeight = FontWeight.Bold,
@@ -325,7 +330,7 @@ fun GoogleSupabaseSetupDialog(
                                             fontSize = 12.sp
                                         )
                                         Text(
-                                            text = if (isConfigured) currentClientId.take(28) + "..." else "يحتاج إلى ربط Supabase بـ Google Cloud",
+                                            text = if (isConfigured) currentClientId.take(28) + "..." else "يحتاج إلى إدخال Google Web Client ID — انظر التبويب 3",
                                             color = theme.textSecondary,
                                             fontFamily = RobotoMonoFont,
                                             fontSize = 10.sp
@@ -360,7 +365,7 @@ fun GoogleSupabaseSetupDialog(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             listOf(
-                                "1. إعداد Supabase" to 0,
+                                "1. حالة السحابة" to 0,
                                 "2. Google Cloud" to 1,
                                 "3. إدخال المعرف" to 2
                             ).forEach { (title, index) ->
@@ -407,95 +412,46 @@ fun GoogleSupabaseSetupDialog(
                             ) {
                                 when (activeTab) {
                                     0 -> {
-                                        // Supabase Steps
+                                        // v1.4.2 (F2): this tab used to be a 4-step guide to enable
+                                        // the Google provider in the Supabase dashboard, with a
+                                        // button opening supabase.com/dashboard/project/egkgygbvoeevakwkbvfu
+                                        // — the project is DELETED, so the link was dead and the
+                                        // steps could never work. The tab is now an honest status
+                                        // note pointing at the Firebase direction (Q5). No Firebase
+                                        // project exists yet and Auth is NOT claimed enabled here;
+                                        // the Google Cloud steps (tab 2) and the Client ID entry
+                                        // (tab 3) are the prep that still applies.
                                         Text(
-                                            text = "خطوات تفعيل موزع Google في Supabase:",
+                                            text = "حالة السحابة واتجاه تسجيل الدخول عبر Google:",
                                             color = theme.textPrimary,
                                             fontFamily = CairoFont,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 13.sp
                                         )
                                         Spacer(modifier = Modifier.height(8.dp))
-
-                                        StepItem(
-                                            number = "1",
-                                            title = "افتح لوحة تحكم Supabase",
-                                            description = "توجه إلى مشروعه في Supabase عبر الرابط: supabase.com/dashboard/project/egkgygbvoeevakwkbvfu",
-                                            actionLabel = "فتح Supabase Dashboard",
-                                            onAction = {
-                                                runCatching {
-                                                    val intent = Intent(
-                                                        Intent.ACTION_VIEW,
-                                                        Uri.parse("https://supabase.com/dashboard/project/egkgygbvoeevakwkbvfu/auth/providers")
-                                                    )
-                                                    context.startActivity(intent)
-                                                }
-                                            }
-                                        )
-
-                                        StepItem(
-                                            number = "2",
-                                            title = "انتقل إلى Authentication > Providers",
-                                            description = "من القائمة الجانبية اختر Authentication ثم Providers، وابحث عن موزع Google."
-                                        )
-
-                                        StepItem(
-                                            number = "3",
-                                            title = "تفعيل Google Provider",
-                                            description = "قم بتفعيل مفتاح (Enable Google provider) إلى وضع التشغيل ON."
-                                        )
-
-                                        StepItem(
-                                            number = "4",
-                                            title = "إدخال بيانات الاعتماد والحفظ",
-                                            description = "ألصق Client ID و Client Secret اللذين استخرجتهما من Google Cloud، ثم اضغط Save."
-                                        )
-
-                                        Spacer(modifier = Modifier.height(10.dp))
-
-                                        // Redirect URL Box
                                         Text(
-                                            text = "رابط إعادة التوجيه المطلوب لـ Google Cloud (Redirect URI):",
-                                            color = accentColor,
+                                            text = "مشروع Supabase القديم محذوف — دليل تفعيل موزع Google فيه لم يعد صالحاً، وأُزيل رابطه من هنا.",
+                                            color = theme.textSecondary,
                                             fontFamily = CairoFont,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 11.sp
+                                            fontSize = 11.5.sp,
+                                            lineHeight = 18.sp
                                         )
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Surface(
-                                            color = theme.secondarySurface,
-                                            shape = CutCornerShape(6.dp),
-                                            border = BorderStroke(1.dp, primaryColor.copy(alpha = 0.3f)),
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(10.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.SpaceBetween
-                                            ) {
-                                                Text(
-                                                    text = callbackUrl,
-                                                    color = theme.textPrimary,
-                                                    fontFamily = RobotoMonoFont,
-                                                    fontSize = 10.sp,
-                                                    modifier = Modifier.weight(1f)
-                                                )
-                                                IconButton(
-                                                    onClick = {
-                                                        clipboardManager.setText(AnnotatedString(callbackUrl))
-                                                        Toast.makeText(context, "تم نسخ الرابط بنجاح!", Toast.LENGTH_SHORT).show()
-                                                    },
-                                                    modifier = Modifier.size(28.dp)
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Default.ContentCopy,
-                                                        contentDescription = "نسخ",
-                                                        tint = primaryColor,
-                                                        modifier = Modifier.size(16.dp)
-                                                    )
-                                                }
-                                            }
-                                        }
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Text(
+                                            text = "الاتجاه المعتمد هو Firebase Auth (المصادقة عبر Firebase)، ولم يُنشأ مشروع Firebase بعد ولم تُفعَّل المصادقة — لا يُدَّعى هنا أنها مفعّلة. ما زال صالحاً من الإعداد: استخراج Google Web Client ID من Google Cloud (التبويب 2) وإدخاله هنا (التبويب 3).",
+                                            color = theme.textSecondary,
+                                            fontFamily = CairoFont,
+                                            fontSize = 11.5.sp,
+                                            lineHeight = 18.sp
+                                        )
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Text(
+                                            text = "رابط إعادة التوجيه (Redirect URI) يُحدَّد بعد تفعيل موفر المصادقة — لا تستخدم رابط Supabase المحذوف.",
+                                            color = theme.textSecondary,
+                                            fontFamily = CairoFont,
+                                            fontSize = 11.5.sp,
+                                            lineHeight = 18.sp
+                                        )
                                     }
 
                                     1 -> {
@@ -546,7 +502,7 @@ fun GoogleSupabaseSetupDialog(
                                         StepItem(
                                             number = "5",
                                             title = "إضافة Authorized Redirect URI",
-                                            description = "في حقل Authorized redirect URIs داخل الـ Web client أضف الرابط التالي:\n$callbackUrl"
+                                            description = "أضف رابط إعادة التوجيه (Authorized redirect URI) الخاص بموفر المصادقة بعد تفعيله — لا تستخدم رابط Supabase المحذوف؛ التفعيل عبر Firebase Auth قيد التجهيز ولم يُنشأ المشروع بعد."
                                         )
 
                                         StepItem(
@@ -677,7 +633,7 @@ fun GoogleSupabaseSetupDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "PROTO: SUPABASE_AUTH_V2 // CREDENTIAL_MANAGER",
+                                text = "PROTO: GOOGLE_AUTH // CREDENTIAL_MANAGER",
                                 color = primaryColor.copy(alpha = 0.4f),
                                 fontFamily = RobotoMonoFont,
                                 fontSize = 8.sp,
