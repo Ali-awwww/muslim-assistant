@@ -1,6 +1,7 @@
 package com.qabas.app
 
 import android.content.Context
+import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
@@ -120,7 +121,6 @@ fun SettingsScreen(
     val currentThemeMode by ThemeManager.themeMode.collectAsState()
     val coroutineScope = rememberCoroutineScope()
     val prefs = remember(context) { context.getSharedPreferences("qabas_prefs", Context.MODE_PRIVATE) }
-    val allBugReports by BugReportRepository.reports.collectAsState()
     val supabaseAuthUser by SupabaseServices.Auth.currentUser.collectAsState()
     val cloudAuthUser by CloudServices.Auth.currentUser.collectAsState()
     val supabaseUserId = remember(supabaseAuthUser, cloudAuthUser) {
@@ -129,16 +129,6 @@ fun SettingsScreen(
     val authenticatedEmail = supabaseAuthUser?.email ?: cloudAuthUser?.email
     val accountPrefs = remember(supabaseAuthUser, cloudAuthUser, authenticatedEmail) {
         AccountScopedPreferences.forCurrentAccount(context)
-    }
-    val userBugReports = remember(
-        allBugReports, supabaseAuthUser, cloudAuthUser, supabaseUserId, authenticatedEmail
-    ) {
-        BugReportRepository.filterReportsForOwner(
-            source = allBugReports,
-            localOwnerId = UserPreferencesManager.getEffectiveUserId(context),
-            supabaseUserId = supabaseUserId,
-            authenticatedEmail = authenticatedEmail
-        )
     }
 
     // ق104: حالة التنقل والبحث محفوظة عبر التدوير — كانت remember
@@ -720,6 +710,23 @@ fun SettingsScreen(
                         accentColor = theme.destructive,
                         onClick = { currentSubScreen = SettingsSubScreen.CRASH_LOGS }
                     )
+                    // v1.4.1: قناة التواصل عبر واتساب — بديل صريح عن قناة الدعم
+                    // داخل التطبيق التي ماتت في v1.4.0 مع DeveloperContactScreen.
+                    // لا رقم دعم خاص في التطبيق إطلاقاً (لا wa.me ولا رقم هاتف
+                    // في الكود)؛ الوجهة الوحيدة هي مجموعة المجتمع الرسمية
+                    // (QabasWebConfig.openCommunityGroup) — والبطاقة تسمّيها
+                    // بذلك صراحةً، لا تعد بمحادثة خاصة ولا بخيط رد داخل التطبيق.
+                    // النقر على زر الفتح يفتح واتساب على المجموعة فقط؛ والرسالة
+                    // الجاهزة (إصدار التطبيق + أندرويد + الجهاز) تُنسخ فقط
+                    // ويلصقها المستخدم بنفسه ويراجعها قبل الإرسال — لا شيء
+                    // يُرسل تلقائياً، والنقر الصريح هو الموافقة.
+                    SettingsActionCard(
+                        title = "مجموعة المجتمع على واتساب",
+                        subtitle = "تواصل معنا عبر مجموعة واتساب الرسمية — اطرح سؤالك أو بلاغك مع المجتمع وفريق العمل",
+                        icon = Icons.Default.Groups,
+                        accentColor = theme.success,
+                        content = { WhatsAppSupportCardContent() }
+                    )
                 }
             }
 
@@ -889,5 +896,90 @@ fun SettingsScreen(
                 }
             }
         )
+    }
+}
+
+/**
+ * v1.4.1 — محتوى بطاقة «مجموعة المجتمع على واتساب» في قسم «الدعم والتشخيص».
+ *
+ * الصدق أولاً: لا يوجد رقم دعم خاص في التطبيق (لا wa.me ولا رقم هاتف في
+ * الكود كله)؛ الوجهة الوحيدة هي رابط مجموعة المجتمع الرسمية في
+ * QabasWebConfig، وتُفتح عبر QabasLinkOpener الذي يتعامل مع غياب واتساب
+ * بنسخ الرابط وإشعار المستخدم. الزر «فتح مجموعة واتساب» يفتح المجموعة
+ * فقط — لا يعد بمحادثة خاصة ولا بخيط رد داخل التطبيق، ورسالة المجموعة
+ * يراها أعضاؤها (التنبيه ظاهر تحت معلومات الجهاز).
+ *
+ * الرسالة الجاهزة (إصدار التطبيق + إصدار أندرويد + طراز الجهاز — بالنمط
+ * نفسه المستعمل في AiOperatorEngine.deviceReport) تُنسخ فقط عبر زر
+ * «نسخ معلومات الجهاز»؛ يلصقها المستخدم بنفسه في المجموعة ويراجعها قبل
+ * الإرسال. لا شيء يُرسل تلقائياً من هذه البطاقة أبداً.
+ */
+@Composable
+private fun WhatsAppSupportCardContent() {
+    val context = LocalContext.current
+    val theme = QabasTheme.current
+    val appVersion = BuildConfig.VERSION_NAME
+    val androidVersion = Build.VERSION.RELEASE
+    val deviceModel = "${Build.MANUFACTURER} ${Build.MODEL}"
+    val supportMessage = "السلام عليكم، أحتاج مساعدة في تطبيق مساعد المسلم.\n" +
+        "إصدار التطبيق: $appVersion\n" +
+        "إصدار أندرويد: $androidVersion\n" +
+        "الجهاز: $deviceModel"
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            Translator.tr("انسخ معلومات جهازك والصقها مع رسالتك ليسهل تشخيص المشكلة"),
+            color = theme.textSecondary,
+            fontFamily = NotoSansFont,
+            fontSize = 11.5.sp,
+            lineHeight = 16.sp
+        )
+        Surface(
+            color = theme.secondarySurface.copy(alpha = 0.55f),
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                WhatsAppDeviceInfoRow(Translator.tr("إصدار التطبيق"), "v$appVersion")
+                WhatsAppDeviceInfoRow(Translator.tr("إصدار أندرويد"), androidVersion)
+                WhatsAppDeviceInfoRow(Translator.tr("الجهاز"), deviceModel)
+            }
+        }
+        Text(
+            Translator.tr("ليست محادثة خاصة — رسالتك في المجموعة يراها أعضاؤها"),
+            color = theme.warning,
+            fontFamily = NotoSansFont,
+            fontSize = 11.sp,
+            lineHeight = 16.sp
+        )
+        Button(
+            onClick = { QabasWebConfig.openCommunityGroup(context) },
+            colors = ButtonDefaults.buttonColors(containerColor = theme.success, contentColor = DeepSlate),
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.fillMaxWidth().height(46.dp)
+        ) {
+            Icon(Icons.Default.GroupAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(Translator.tr("فتح مجموعة واتساب"), fontFamily = CairoFont, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        }
+        AppleSecondaryButton(
+            text = Translator.tr("نسخ معلومات الجهاز"),
+            icon = Icons.Default.ContentCopy,
+            onClick = { copyToClipboard(context, Translator.tr("معلومات الجهاز"), supportMessage) },
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+@Composable
+private fun WhatsAppDeviceInfoRow(label: String, value: String) {
+    val theme = QabasTheme.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, color = theme.textSecondary, fontFamily = NotoSansFont, fontSize = 12.sp)
+        Text(value, color = theme.textPrimary, fontFamily = CairoFont, fontSize = 12.sp, fontWeight = FontWeight.Bold)
     }
 }
