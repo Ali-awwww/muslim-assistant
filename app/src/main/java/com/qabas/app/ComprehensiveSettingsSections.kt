@@ -264,6 +264,9 @@ fun SpiritualPreferencesSection() {
     val theme = QabasTheme.current
     val calculationMethod by UserPreferencesManager.calculationMethod.collectAsState()
     val asrMadhab by UserPreferencesManager.asrMadhab.collectAsState()
+    // v1.4.2 (217): تعديلات المواقيت بالدقائق — حالة محلية تُقرأ من
+    // التفضيلات وتُكتب فيها عند كل ضغطة، فيبقى العرض مطابقاً للمحفوظ.
+    var adjustments by remember { mutableStateOf(PrayerCalculationHelper.getPrayerAdjustments(context)) }
     val backgroundScope = rememberCoroutineScope()
     var adhanBackground by remember { mutableStateOf(AdhanBackgroundPreferences.get(context)) }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -313,7 +316,14 @@ fun SpiritualPreferencesSection() {
                         // كانت بلا شريحة في الإعدادات — فمن اختار طريقة
                         // أخرى لم يعد يستطيع العودة إليها أبداً.
                         "DUBAI" to "دبي (الأوقاف)",
-                        "ISNA" to "أمريكا الشمالية (ISNA)"
+                        "ISNA" to "أمريكا الشمالية (ISNA)",
+                        // v1.4.2 (217): الطرق الخمس الجديدة — الزوايا
+                        // موثقة في PrayerCalculationHelper.kt.
+                        "DIYANET" to "تركيا (Diyanet)",
+                        "KUWAIT" to "الكويت (الأوقاف)",
+                        "QATAR" to "قطر (الأوقاف)",
+                        "SINGAPORE" to "سنغافورة (MUIS)",
+                        "MOON_SIGHTING" to "لجنة رؤية الهلال"
                     )
                 ) { (key, label) ->
                     val isSelected = calculationMethod == key
@@ -334,6 +344,101 @@ fun SpiritualPreferencesSection() {
                         border = BorderStroke(0.5.dp, if (isSelected) theme.primary else theme.separator.copy(alpha = 0.5f)),
                         shape = RoundedCornerShape(10.dp)
                     )
+                }
+            }
+        }
+
+        // v1.4.2 (217): تعديل كل صلاة بالدقائق (±30) — يطابق مسجدك
+        // المحلي حين يختلف حساب التطبيق عنه دقائق معدودة. يسري على
+        // العرض والأذان معاً (PrayerAlarmManager يمرر التعديلات أيضاً).
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Tune, contentDescription = null, tint = theme.primary, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("تعديل المواقيت (بالدقائق)", color = theme.textPrimary, fontFamily = CairoFont, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.weight(1f))
+                if (adjustments.values.any { it != 0 }) {
+                    TextButton(
+                        onClick = {
+                            PrayerCalculationHelper.PRAYER_ADJUSTMENT_KEYS.forEach { key ->
+                                PrayerCalculationHelper.setPrayerAdjustment(context, key, 0)
+                            }
+                            adjustments = PrayerCalculationHelper.getPrayerAdjustments(context)
+                            PrayerAlarmManager.scheduleAllPrayers(context)
+                            Toast.makeText(context, "تمت إعادة تعيين تعديلات المواقيت", Toast.LENGTH_SHORT).show()
+                        },
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                    ) {
+                        Text("إعادة تعيين", color = theme.primary, fontFamily = CairoFont, fontSize = 11.5.sp)
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                "أضف أو أنقص دقائق لكل صلاة لتطابق مواقيت مسجدك — تُحفظ على جهازك وتُصدَّر مع النسخة الاحتياطية.",
+                color = theme.textSecondary,
+                fontFamily = NotoSansFont,
+                fontSize = 11.sp
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val prayerLabels = mapOf(
+                    "fajr" to "الفجر",
+                    "dhuhr" to "الظهر",
+                    "asr" to "العصر",
+                    "maghrib" to "المغرب",
+                    "isha" to "العشاء"
+                )
+                PrayerCalculationHelper.PRAYER_ADJUSTMENT_KEYS.forEach { key ->
+                    val value = adjustments[key] ?: 0
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(prayerLabels[key] ?: key, color = theme.textPrimary, fontFamily = CairoFont, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = {
+                                    val next = (value - 1).coerceIn(
+                                        PrayerCalculationHelper.PRAYER_ADJUSTMENT_MIN_MINUTES,
+                                        PrayerCalculationHelper.PRAYER_ADJUSTMENT_MAX_MINUTES
+                                    )
+                                    PrayerCalculationHelper.setPrayerAdjustment(context, key, next)
+                                    adjustments = adjustments + (key to next)
+                                    PrayerAlarmManager.scheduleAllPrayers(context)
+                                },
+                                enabled = value > PrayerCalculationHelper.PRAYER_ADJUSTMENT_MIN_MINUTES,
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(Icons.Default.Remove, contentDescription = "إنقاص دقيقة", tint = theme.primary, modifier = Modifier.size(18.dp))
+                            }
+                            Text(
+                                if (value == 0) "بدون تعديل" else "${if (value > 0) "+" else ""}$value د",
+                                color = theme.textPrimary,
+                                fontFamily = CairoFont,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.widthIn(min = 72.dp),
+                                textAlign = TextAlign.Center
+                            )
+                            IconButton(
+                                onClick = {
+                                    val next = (value + 1).coerceIn(
+                                        PrayerCalculationHelper.PRAYER_ADJUSTMENT_MIN_MINUTES,
+                                        PrayerCalculationHelper.PRAYER_ADJUSTMENT_MAX_MINUTES
+                                    )
+                                    PrayerCalculationHelper.setPrayerAdjustment(context, key, next)
+                                    adjustments = adjustments + (key to next)
+                                    PrayerAlarmManager.scheduleAllPrayers(context)
+                                },
+                                enabled = value < PrayerCalculationHelper.PRAYER_ADJUSTMENT_MAX_MINUTES,
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(Icons.Default.Add, contentDescription = "زيادة دقيقة", tint = theme.primary, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
                 }
             }
         }
