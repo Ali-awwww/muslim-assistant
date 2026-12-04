@@ -63,7 +63,7 @@ class TranslatorCoverageTest {
 
     private fun stringLiterals(callBody: String): List<String> =
         // سلسلة عادية (لا خام) لتجنّب غموض """" في السلاسل الخام.
-        Regex("\"((?:[^\"\\\\|\\\\.)*)\"").findAll(callBody).map { it.groupValues[1] }.toList()
+        Regex("\"((?:[^\"\\\\]|\\\\.)*)\"").findAll(callBody).map { it.groupValues[1] }.toList()
 
     @Test
     fun `dictionary has no duplicate keys`() {
