@@ -1061,6 +1061,14 @@ fun DevHubScaffold(
                     edgePadding = 12.dp,
                     indicator = { tabPositions ->
                         if (selectedTab < tabPositions.size) {
+                            // v1.4.1 (F6): لا ترحيل هنا عمداً. تحقّقنا من مصادر M3
+                            // 1.3.0 نفسها (BOM 2024.09.00 → material3 1.3.0،
+                            // TabRow.kt): صيغة TabPosition من tabIndicatorOffset
+                            // ليست مهملة — المهمل في TabRowDefaults هو containerColor
+                            // وcontentColor وIndicator() فقط. وصيغة Int موجودة فعلاً
+                            // لكنها عضو في TabIndicatorScope لا في TabRowDefaults،
+                            // ونتيجتها البصرية مطابقة (matchContentSize=false)، فلا
+                            // مبرر لتغيير كود يعمل ولا لرفع الـ BOM.
                             TabRowDefaults.SecondaryIndicator(
                                 modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
                                 color = accentColor,
