@@ -10,18 +10,17 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
-import java.io.File
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 /**
- * عامل WorkManager لتنزيلات الريلز والوسائط في مركز التنزيلات.
+ * عامل WorkManager لتنزيلات الوسائط في مركز التنزيلات.
  *
  * تقسيم المسؤولية (مقصود وموثّق):
  * - تنزيلات النماذج تبقى على الخدمة الأمامية [ModelDownloadService] مع
  *   الاستئناف عبر HTTP Range في [OnDeviceModelManager] — النماذج ملفات ضخمة
  *   تحتاج إشعار عدّاد دائم وWakeLock، والخدمة هي المسار الم established لها.
- * - تنزيلات الريلز والوسائط فقط تمرّ بهذا العامل: يبقى التنزيل حياً بعد موت
+ * - تنزيلات الوسائط فقط تمرّ بهذا العامل: يبقى التنزيل حياً بعد موت
  *   العملية وإعادة تشغيل التطبيق، ويحترم قيود الشبكة، ويُستأنف عبر Range.
  *
  * التقدّم يُبلَّغ عبر [setProgress] (يُراقَب عبر WorkManager) وعبر تدفقات
@@ -54,7 +53,6 @@ class DownloadWorker(
             // فلا يجوز الكتابة فوقها قبل تحميلها (وإلا ضاعت العناصر السابقة).
             DownloadsHubManager.init(context)
             when (kind) {
-                KIND_REEL -> downloadReel(context, id, title, url)
                 KIND_MEDIA -> downloadMedia(context, id, title, url)
                 else -> Result.failure()
             }
@@ -63,56 +61,6 @@ class DownloadWorker(
             throw e
         } catch (e: Exception) {
             DownloadsHubManager.reportWorkerError(kind, id, title, e.localizedMessage ?: "حدث خطأ أثناء التنزيل")
-            if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.failure()
-        }
-    }
-
-    private suspend fun downloadReel(context: Context, reelId: String, title: String, videoUrl: String): Result {
-        val thumbnailUrl = inputData.getString(KEY_THUMBNAIL_URL)
-        val author = inputData.getString(KEY_AUTHOR) ?: "صانع محتوى"
-        if (DownloadsHubManager.isReelDownloaded(reelId)) return Result.success()
-
-        val safeFileName = "reel_${reelId.replace(Regex("[^a-zA-Z0-9_-]"), "_")}.mp4"
-        val destFile = File(DownloadsHubManager.getReelsDirectory(context), safeFileName)
-        val startTime = System.currentTimeMillis()
-        val result = DownloadsHubManager.downloadFileResumable(
-            context = context,
-            fileUrl = videoUrl,
-            destFile = destFile,
-            maxBytes = MAX_REEL_DOWNLOAD_BYTES
-        ) { done, total ->
-            val elapsedSec = (System.currentTimeMillis() - startTime) / 1000.0
-            val speedKbps = if (elapsedSec > 0) ((done / 1024) / elapsedSec).toLong() else 0L
-            setProgress(
-                workDataOf(
-                    KEY_PROGRESS to if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else 0f,
-                    KEY_DOWNLOADED_BYTES to done,
-                    KEY_TOTAL_BYTES to total
-                )
-            )
-            DownloadsHubManager.reportWorkerProgress(KIND_REEL, reelId, title, done, total, speedKbps)
-        }
-
-        return if (result.success) {
-            DownloadsHubManager.addDownloadedReel(
-                context,
-                DownloadedReelItem(
-                    id = reelId,
-                    title = title,
-                    author = author,
-                    videoUrl = videoUrl,
-                    localFilePath = destFile.absolutePath,
-                    thumbnailUrl = thumbnailUrl,
-                    fileSizeBytes = destFile.length()
-                )
-            )
-            DownloadsHubManager.clearWorkerProgress(KIND_REEL, reelId)
-            DownloadsHubManager.refreshStorageMetrics(context)
-            Result.success()
-        } else {
-            // ق168: خطأ العامل يحمل رابط الريل — بدونه كان إدخال الريل
-            // الفاشل في اللوحة بلا «إعادة» (إزالة فقط، كالوسائط في ق119).
-            DownloadsHubManager.reportWorkerError(KIND_REEL, reelId, title, result.errorMessage ?: "فشل التنزيل", videoUrl)
             if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.failure()
         }
     }
@@ -163,15 +111,12 @@ class DownloadWorker(
     }
 
     companion object {
-        const val KIND_REEL = "reel"
         const val KIND_MEDIA = "media"
 
         const val KEY_KIND = "kind"
         const val KEY_ID = "id"
         const val KEY_TITLE = "title"
         const val KEY_URL = "url"
-        const val KEY_THUMBNAIL_URL = "thumbnail_url"
-        const val KEY_AUTHOR = "author"
         const val KEY_EXTENSION = "extension"
         const val KEY_SUBTITLE = "subtitle"
 
@@ -181,9 +126,7 @@ class DownloadWorker(
         const val KEY_TOTAL_BYTES = "total_bytes"
 
         private const val MAX_ATTEMPTS = 3
-        private const val MAX_REEL_DOWNLOAD_BYTES = 250L * 1024L * 1024L
 
-        fun reelWorkName(reelId: String): String = "qabas_download_reel_$reelId"
         fun mediaWorkName(mediaId: String): String = "qabas_download_media_$mediaId"
 
         /**
@@ -200,36 +143,6 @@ class DownloadWorker(
             return Constraints.Builder()
                 .setRequiredNetworkType(networkType)
                 .build()
-        }
-
-        fun enqueueReel(
-            context: Context,
-            reelId: String,
-            title: String,
-            videoUrl: String,
-            thumbnailUrl: String? = null,
-            author: String = "صانع محتوى"
-        ): UUID {
-            val request = OneTimeWorkRequestBuilder<DownloadWorker>()
-                .setConstraints(constraints(context))
-                .setBackoffCriteria(BackoffPolicy.LINEAR, 10, TimeUnit.SECONDS)
-                .setInputData(
-                    workDataOf(
-                        KEY_KIND to KIND_REEL,
-                        KEY_ID to reelId,
-                        KEY_TITLE to title,
-                        KEY_URL to videoUrl,
-                        KEY_THUMBNAIL_URL to thumbnailUrl,
-                        KEY_AUTHOR to author
-                    )
-                )
-                .build()
-            WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
-                reelWorkName(reelId),
-                ExistingWorkPolicy.KEEP,
-                request
-            )
-            return request.id
         }
 
         fun enqueueMedia(
@@ -260,10 +173,6 @@ class DownloadWorker(
                 request
             )
             return request.id
-        }
-
-        fun cancelReel(context: Context, reelId: String) {
-            WorkManager.getInstance(context.applicationContext).cancelUniqueWork(reelWorkName(reelId))
         }
 
         fun cancelMedia(context: Context, mediaId: String) {
