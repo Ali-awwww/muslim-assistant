@@ -276,7 +276,7 @@ object AiModelLatencyRouter {
                 return ModelBenchmarkResult(
                     id = "gemini",
                     name = "Gemini 3.8 Flash (AI Logic)",
-                    provider = "Google AI Studio",
+                    provider = "Gemini",
                     modelSpec = "gemini-3.8-flash",
                     latencyMs = latency,
                     isSuccess = true,
@@ -298,7 +298,7 @@ object AiModelLatencyRouter {
         return last ?: ModelBenchmarkResult(
             id = "gemini",
             name = "Gemini",
-            provider = "Google AI Studio",
+            provider = "Gemini",
             modelSpec = "gemini-2.5-flash",
             latencyMs = -1L,
             isSuccess = false,
@@ -351,13 +351,13 @@ object AiModelLatencyRouter {
                     // كحد أقصى) — كان يمر بلا أثر في تتبع التكلفة.
                     runCatching {
                         if (text.isNotBlank()) {
-                            VibeCostTracker.recordEstimated(AppServices.appContext, "gemini", modelName, "ping: قل كلمة واحدة فقط: جاهز", text, "قياس زمن الاستجابة")
+                            GeminiCostTracker.recordEstimated(AppServices.appContext, "gemini", modelName, "ping: قل كلمة واحدة فقط: جاهز", text, "قياس زمن الاستجابة")
                         }
                     }
                     ModelBenchmarkResult(
                         id = "gemini",
                         name = "Gemini",
-                        provider = "Google AI Studio",
+                        provider = "Gemini",
                         modelSpec = modelName,
                         latencyMs = latency,
                         isSuccess = true,
@@ -368,7 +368,7 @@ object AiModelLatencyRouter {
                     ModelBenchmarkResult(
                         id = "gemini",
                         name = "Gemini",
-                        provider = "Google AI Studio",
+                        provider = "Gemini",
                         modelSpec = modelName,
                         latencyMs = latency,
                         isSuccess = false,
@@ -380,7 +380,7 @@ object AiModelLatencyRouter {
             ModelBenchmarkResult(
                 id = "gemini",
                 name = "Gemini",
-                provider = "Google AI Studio",
+                provider = "Gemini",
                 modelSpec = modelName,
                 latencyMs = System.currentTimeMillis() - startTime,
                 isSuccess = false,
