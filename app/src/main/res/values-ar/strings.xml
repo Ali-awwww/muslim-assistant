@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">مساعد المسلم</string>
+    <!-- v1.4.2 (216): وصف الودجت في منتقي الودجت -->
+    <string name="prayer_widget_description">مواقيت الصلاة — الصلاة الحالية والقادمة مع العد التنازلي</string>
 </resources>
