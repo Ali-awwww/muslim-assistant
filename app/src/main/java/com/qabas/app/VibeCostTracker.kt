@@ -141,7 +141,7 @@ data class VibeLifetimeTotals(
     val unmeasuredCalls: Int
 )
 
-object VibeCostTracker {
+object GeminiCostTracker {
     private const val PREFS_NAME = "qabas_vibe_cost_v1"
     private const val KEY_ENTRIES = "entries_json"
     private const val MAX_ENTRIES = 300
